@@ -1,0 +1,46 @@
+name: North Wexford terrain acquisition and live check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/north-wexford-terrain.yml'
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'requests==2.32.5'
+      - name: Query OPW catalogues and acquire licensed candidate files
+        run: python scripts/prepare-north-wexford-terrain.py acquire --download --out terrain-candidates --limit 12
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: north-wexford-terrain-candidates-unreviewed
+          path: terrain-candidates/
+          if-no-files-found: warn
+          retention-days: 3
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'playwright==1.56.0'
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/verify-live-flood-page.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: north-wexford-live-browser-verification
+          path: terrain-live-check/
+          if-no-files-found: warn
+          retention-days: 3
