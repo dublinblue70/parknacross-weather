@@ -64,10 +64,10 @@ def acquire(args):
                 item = {"survey": survey, "catalogue": endpoint, "attributes": a,
                         "download_status": "not requested"}
                 inventory["candidates"].append(item)
-                if official_download(url):
+                if official_download(url) and ("cc by 4.0" in str(a.get("LICENCE","")).lower() or "creativecommons.org/licenses/by/4.0" in str(a.get("LICENCE","")).lower() or "creative commons attribution 4.0" in str(a.get("LICENCE","")).lower()):
                     by_url.setdefault(url, []).append(item)
                 else:
-                    item["download_status"] = "URL requires manual official-source review"
+                    item["download_status"] = "URL or CC BY 4.0 metadata requires manual official-source review"
         except Exception as e:
             inventory["catalogues"][survey] = {"url": endpoint, "error": str(e)}
     total = 0
