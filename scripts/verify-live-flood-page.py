@@ -39,8 +39,63 @@ async def main():
                     record[key] = await page.locator("#"+key).inner_text(timeout=5000)
                 record["horizontal_overflow"] = await page.evaluate(
                     "() => document.documentElement.scrollWidth > window.innerWidth + 2")
+                record["title"] = await page.locator("h1").inner_text()
+                record["advanced_collapsed"] = not await page.locator("#terrainPublishedDetails").evaluate("el => el.open")
+                record["extra_rain_collapsed"] = not await page.locator("#floodExtraRain").evaluate("el => el.open")
+                # Test the optional services once, on desktop, to avoid duplicate traffic.
+                # Successful images establish transport, not geographical data coverage.
+                if name == "desktop" and record["map_initialized"]:
+                    record["layer_checks"] = {}
+                    for control in ("floodRivers", "floodCatchments", "floodLidar", "floodHistory"):
+                        result = {}
+                        record["layer_checks"][control] = result
+                        try:
+                            await page.locator("#" + control).check(timeout=5000)
+                            if control == "floodHistory":
+                                await page.wait_for_timeout(500)
+                                result["marker_count"] = await page.locator("#floodMap .leaflet-overlay-pane path").count()
+                                result["passed"] = result["marker_count"] >= 2
+                            else:
+                                await page.wait_for_function(
+                                    """() => /image received|tiles unavailable/.test(document.querySelector('#floodLayerStatus').textContent)""",
+                                    timeout=15000)
+                                await page.wait_for_timeout(1200)
+                                result["status"] = await page.locator("#floodLayerStatus").inner_text()
+                                result["passed"] = "image received" in result["status"] and "unavailable" not in result["status"]
+                            result["coverage_verified"] = False
+                        except Exception as exc:
+                            result.update(passed=False, failure=str(exc))
+                        finally:
+                            await page.locator("#" + control).uncheck(timeout=5000)
+                    try:
+                        await page.locator("#floodBase").select_option("terrain")
+                        await page.wait_for_function(
+                            """() => /Topographic map|tiles unavailable/.test(document.querySelector('#floodMapStatus').textContent)""",
+                            timeout=15000)
+                        await page.wait_for_timeout(1200)
+                        topo_status = await page.locator("#floodMapStatus").inner_text()
+                        record["topographic_check"] = {"status": topo_status, "passed": "Topographic map" in topo_status}
+                    except Exception as exc:
+                        record["topographic_check"] = {"passed": False, "failure": str(exc)}
+                    finally:
+                        await page.locator("#floodBase").select_option("street")
+                    try:
+                        await page.locator("#floodRiverRefresh").click(timeout=5000)
+                        await page.wait_for_function(
+                            """() => !/Checking OPW/.test(document.querySelector('#floodRiverNote').textContent)""",
+                            timeout=20000)
+                        level = await page.locator("#floodRiverLevel").inner_text()
+                        note = await page.locator("#floodRiverNote").inner_text()
+                        record["boleany_check"] = {"level": level, "note": note, "passed": note.startswith("Observed ") and level.endswith(" m")}
+                    except Exception as exc:
+                        record["boleany_check"] = {"passed": False, "failure": str(exc)}
                 record["passed"] = bool(record["map_initialized"] and record["basemap_tiles_loaded"] and
-                                        not record["horizontal_overflow"] and not errors)
+                                        not record["horizontal_overflow"] and not errors and
+                                        record["title"] == "Flood & Terrain" and
+                                        record["advanced_collapsed"] and record["extra_rain_collapsed"] and
+                                        all(c.get("passed") for c in record.get("layer_checks", {}).values()) and
+                                        record.get("topographic_check", {"passed": True}).get("passed") and
+                                        record.get("boleany_check", {"passed": True}).get("passed"))
             except Exception as e:
                 record.update(passed=False, failure=str(e))
             finally:
