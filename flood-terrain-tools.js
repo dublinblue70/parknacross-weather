@@ -42,7 +42,7 @@ async function load(){
  if(!$("terrainConfirm").checked){set("terrainStatus","Confirm the file is a bare-earth DTM in EPSG:2157, metre heights, not hillshade or DSM.");return;}
  if(!map||!window.proj4||!core){set("terrainStatus","Map or projection library unavailable. Try reloading.");return;}
  if(file.size>50000000){set("terrainStatus","File exceeds 50 MB. Crop the DTM in QGIS.");return;}
- const token=++request;clear();$("terrainLoad").disabled=true;
+ const token=++request;clear();$("terrainLoad").disabled=true;$("terrainPublishedLoad").disabled=true;
  set("terrainStatus","Reading numerical elevations and computing experimental layers…");
  try{
  const g=/\.asc$/i.test(file.name)?core.ascii(await file.text()):await tiff(file);
@@ -50,9 +50,10 @@ async function load(){
  const datum=$("terrainDatum").value.trim()||"vertical datum not supplied";
  activate(g,core.analyze(g),file.name+" · "+g.w+" × "+g.h+" cells · "+g.dx.toFixed(2)+" × "+g.dy.toFixed(2)+" m · "+datum+" · user-supplied, not independently verified.",{fit:true});
  }catch(e){if(token===request){clear();set("terrainStatus",e.message||"Unable to read terrain file.");}}
- finally{if(token===request)$("terrainLoad").disabled=false;}
+ finally{if(token===request){$("terrainLoad").disabled=false;$("terrainPublishedLoad").disabled=false;}}
 }
 async function loadPublished(){
+ if($("terrainLoad").disabled)return;
  const token=++request;
  if(!map||!window.proj4||!core){set("terrainPublishedStatus","Terrain map or projection library unavailable.");return;}
  const button=$("terrainPublishedLoad");if(button)button.disabled=true;
@@ -82,12 +83,14 @@ async function loadPublished(){
  }
  if(token!==request)return;
  g.z=a.elevation;core.validate(g);
+ const count=g.z.reduce((sum,v)=>sum+Number(Number.isFinite(v)),0);
+ if(count!==m.valid_cells||!Number.isFinite(m.grid_coverage_fraction)||Math.abs(m.grid_coverage_fraction-count/n)>1e-8)throw Error("Published grid coverage metadata does not match data");
  for(let i=0;i<n;i++){
  const valid=Number.isFinite(g.z[i]);
  if((valid&&(g.z[i]<-100||g.z[i]>1500||!Number.isFinite(a.depression[i])||a.depression[i]<0||!Number.isFinite(a.accumulation[i])||a.accumulation[i]<g.dx*g.dy*.999))||(!valid&&["slope","depression","accumulation"].some(k=>Number.isFinite(a[k][i])))||(Number.isFinite(a.slope[i])&&(a.slope[i]<0||a.slope[i]>90)))throw Error("Invalid published layer values or NoData masks");
  }
  clear();activate(g,a,"Published DTM · "+g.dx+" × "+g.dy+" m grid · "+m.vertical_datum+" · reviewed "+m.review.date+" · experimental derived layers");
- set("terrainPublishedStatus","North Wexford numerical terrain loaded. Source: Geological Survey Ireland / OPW. Derived layers are experimental, not flood-risk predictions.");
+ set("terrainPublishedStatus","North Wexford coastal pilot terrain loaded · "+(100*count/n).toFixed(1)+"% of grid has data (including land and sea in the denominator). Source: Geological Survey Ireland / OPW. Derived layers are experimental, not flood-risk predictions.");
  const d=$("terrainPublishedDetails");if(d)d.open=true;
  }catch(e){if(token===request)set("terrainPublishedStatus",(e.message||"Published terrain unavailable")+". Manual import remains available.");}
  finally{clearTimeout(timer);if(button)button.disabled=false;}
@@ -158,7 +161,7 @@ function attach(m){
  $("terrainPublishedLoad").addEventListener("click",loadPublished);
  loadPublished();
  $("terrainLoad").addEventListener("click",load);
- $("terrainClear").addEventListener("click",()=>{request++;clear();$("terrainLoad").disabled=false;$("terrainFile").value="";set("terrainStatus","No terrain data loaded.");});
+ $("terrainClear").addEventListener("click",()=>{request++;clear();$("terrainLoad").disabled=false;$("terrainFile").value="";$("terrainPublishedLoad").disabled=false;set("terrainStatus","No terrain data loaded.");set("terrainPublishedStatus","Terrain cleared. Reload the published dataset if available.");});
  $("terrainLayer").addEventListener("change",draw);
  $("terrainOpacity").addEventListener("input",()=>overlay?.setOpacity(Number($("terrainOpacity").value)/100));
  $("terrainMode").addEventListener("change",()=>{mode=$("terrainMode").value;clearProfile();});
