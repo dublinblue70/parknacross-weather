@@ -1,7 +1,259 @@
 {
   "version": 1,
-  "status": "pending",
-  "reason": "Reviewed 2011 coastal pilot terrain package prepared locally; four binary raster files and ready manifest have not yet been uploaded.",
-  "study_area": "Courtown–Ardamine coastal pilot",
-  "catalogue": "https://data.gov.ie/dataset/open-topographic-lidar-data"
+  "status": "ready",
+  "crs": "EPSG:2157",
+  "kind": "bare-earth DTM",
+  "units": "m",
+  "encoding": "float32-le",
+  "width": 350,
+  "height": 454,
+  "x": 715000.0,
+  "y": 658060.0,
+  "dx": 20.0,
+  "dy": 20.0,
+  "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+  "sources": [
+    {
+      "file": "OPW_3219_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3219.zip",
+      "sha256": "0d3f6dc60d14f5654e0ced450bfe7bf0fb179ba69f37a9302b5537863db76cca",
+      "archive_sha256": "dbc0ea89b9d4d381e44d0e4df171809ef280e2072719253b0ba22f5ddefaa0f3",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3220_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3220.zip",
+      "sha256": "08c4e75bfd0ad3d8414c642020e67ddc3ad8158d35fe95032b5ddf7ab1f41a05",
+      "archive_sha256": "1933593fa055734eb92569017fc1646caa937c42223fe4f2698ee3327f05e7cd",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3221_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3221.zip",
+      "sha256": "e7b261e09966737f9621ef0078ea3eaffc54b397547764d5cfa2ec3c5fba4837",
+      "archive_sha256": "8d3c7b81e21eb8639fcd51eeb42596960b2934a3bb0a98414144a2f7ff0e3360",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3243_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3243.zip",
+      "sha256": "c722c440310c0a8d9776e6e402f6ddc2bf3c29aae55e5bd7b79f33a26172e790",
+      "archive_sha256": "347bd6d4c5336875a5d06c671ac2f588dfe0a61703b8412980aa41a4910c2a19",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3244_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3244.zip",
+      "sha256": "844a8ca368b70068266a0d6316f6f4c420ff26d9ee173cbf3fde2350f053e2c7",
+      "archive_sha256": "89f7cbd317c27e61f36fbddac3c5f30fc00c43000e4e1b635a8e3c00887fbaf4",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3245_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3245.zip",
+      "sha256": "e733eb46ad149542d31bc0caa0cadc3e3b1a887351e947e264dfe8198f950427",
+      "archive_sha256": "a5bba90642e83aad43a3b3a85903b901ebf5df207981020bdd387c51bb33b8d5",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3246_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3246.zip",
+      "sha256": "1638641c6c123bbbe0ffa30db3702ec43e7fe57ac423196f37742a8f14af03ca",
+      "archive_sha256": "33d348bcf008c07e1905692dcbe5757b9564cced460f46d6a1f5357fdb433714",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3247_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3247.zip",
+      "sha256": "258ee4442203b592ddecc154942a0803bdb8bf7fc336264f19b808f678abb539",
+      "archive_sha256": "ab25ec512f11082742884eb5cc1a021cd74de9e1f982084b114029d741829998",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3269_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3269.zip",
+      "sha256": "0c3cd11f4d20961856a7b39d86419cfc96e619b53f15024b6fcd3e88142b48e6",
+      "archive_sha256": "c4c195cc69c540cf878742e570843fe7ac3c1e206fab92ec4236284d56518793",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3270_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3270.zip",
+      "sha256": "97609abac1b54667396c9e0d24fe95c6fd2a9c95d961cc93189d0e94ff7a3284",
+      "archive_sha256": "d30fe13d953fdc4b6c9089a2103ec15ccb3a42b8ecbe2ee99b6a511e96e9918a",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3271_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3271.zip",
+      "sha256": "23a3e71103d697ff51720da07dbc248fa059fcd5eb9681b76e29f5bd7d4cf015",
+      "archive_sha256": "73575146b6d1964654b7c6194498fdf522945904c615f5df0540f1ec82f45668",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3272_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3272.zip",
+      "sha256": "d921a69a4bf698b0b004c1e31a81f4c928bef72d67344178a323d9fdd5b56cb6",
+      "archive_sha256": "571ab0b3b871458aadb8f221aa270bbbfd67c3d93e836c3b80a6de1f2fc530f5",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3273_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3273.zip",
+      "sha256": "2e41567b79e1855f51a8b0c35fd6f13f80781e7f826f83301ad48a3125892846",
+      "archive_sha256": "418924802ce786b406ef2d5a22bc967b74262981aba1bca50b473ceb695a9549",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3299_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3299.zip",
+      "sha256": "4ee227381e6c57b27d4d77f79c8f75574e7abf26dbcc22a15fb2a4768a5382f2",
+      "archive_sha256": "dc0e48343e6c776d469521039e47e5db397785df491454005f276939ee944ecb",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3300_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3300.zip",
+      "sha256": "2bd35e3fbde7f6ee6851254c92f689b601da27f6b3a070980fc0ea84efaa62a4",
+      "archive_sha256": "1677c577adb41146dbd92bf8b432ae6bbb0b57fff5377bf70612ebae82891208",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3301_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3301.zip",
+      "sha256": "21d8039316b9b0cf3b18c4a224c8a25b1a688c17f36cde6c102ecee1fdc30a33",
+      "archive_sha256": "1842c18436df4776fa3f26fbb3f32067877428e6468ab00307f8f7f397060593",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3302_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3302.zip",
+      "sha256": "7f6ffed7b3aa7a39246d81b7843b2a88faf9d05adf454f48f4a538ae4542305d",
+      "archive_sha256": "0473b854ee61e533eb7b8f44c13772dcfe04572d42807d8161ccaa925220729a",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    }
+  ],
+  "study_area": "Courtown\u2013Ardamine coastal pilot",
+  "bbox_wgs84": [
+    -6.3,
+    52.58,
+    -6.2,
+    52.66
+  ],
+  "valid_cells": 53847,
+  "grid_coverage_fraction": 0.3388735053492763,
+  "review": {
+    "approved": true,
+    "date": "2026-11-30",
+    "notes": "Approved for experimental terrain display only: all 22 archive SHA-256 digests matched inventory; 17 same-survey 2011 DTM tiles selected, DSM excluded, native WGS84 transverse Mercator CRS explicitly reprojected to EPSG:2157; source NoData masks preserved and coastal coverage visually inspected. Vertical datum is from survey metadata, not embedded in individual TIFFs. No independent water-body mask or field validation; no flood-risk or inundation claims. No gauge-datum comparisons."
+  },
+  "methodology": "20 m nearest-neighbour sampling, no gap filling. Central differences, eight-neighbour priority-flood, acyclic single-flow routing; flat tie order by cell index. Missing cells and edges act as outlets. Contributing area is in-grid only. Derived layers not validated flood models.",
+  "attribution": "Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence.",
+  "layers": {
+    "elevation": {
+      "file": "terrain-fbcbf1daf6df3b94-elevation.f32",
+      "sha256": "eae664a2bf21b8ff20647c22f17e564634d3a0023d47d7aead40da8b67d2ca6c",
+      "bytes": 635600
+    },
+    "slope": {
+      "file": "terrain-fbcbf1daf6df3b94-slope.f32",
+      "sha256": "76949f2ba5603645da943da18e4798d4e9c6a103e2b80b05659853c6eb0df473",
+      "bytes": 635600
+    },
+    "depression": {
+      "file": "terrain-fbcbf1daf6df3b94-depression.f32",
+      "sha256": "42c6dbe82ef479fe5cb8c5a770b94b23a36a4048080c73d4884122e897d3f945",
+      "bytes": 635600
+    },
+    "accumulation": {
+      "file": "terrain-fbcbf1daf6df3b94-accumulation.f32",
+      "sha256": "7513f93dd481ff47baf1917584921334bba0b61c8fa267918afc8d9453c08ddc",
+      "bytes": 635600
+    }
+  }
 }
