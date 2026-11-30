@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-265-20261127-public-station-links";
+const CACHE_NAME = "parknacross-v38-4-265-20261130-local-flood-mapping";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
@@ -55,6 +55,7 @@ const STATIC_ASSETS = [
   "./monthly.html",
   "./annual.html",
   "./coast.html",
+  "./flood.html",
   "./cahore-waterlevel.css",
   "./cahore-waterlevel.js",
   "./sky.html",
