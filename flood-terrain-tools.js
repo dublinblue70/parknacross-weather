@@ -64,7 +64,7 @@ async function loadPublished(){
  if(!response.ok)throw Error("Published dataset catalogue unavailable");
  const m=await response.json();
  if(token!==request)return;
- if(m.status!=="ready"){set("terrainPublishedStatus","Numerical terrain data not yet published. Reference layers remain available.");return;}
+ if(m.status!=="ready"){set("terrainPublishedStatus","Numerical terrain data not yet published. Reference layers remain available.");set("terrainPublishedAttribution","");return;}
  if(m.version!==1||m.crs!=="EPSG:2157"||m.kind!=="bare-earth DTM"||m.units!=="m"||m.encoding!=="float32-le"||typeof m.vertical_datum!=="string"||!m.vertical_datum.trim()||!Array.isArray(m.sources)||!m.sources.length||m.review?.approved!==true||typeof m.review?.date!=="string"||typeof m.review?.notes!=="string"||!m.review.notes.trim())throw Error("Invalid or unreviewed dataset metadata");
  const g={w:m.width,h:m.height,x:m.x,y:m.y,dx:m.dx,dy:m.dy};
  const n=g.w*g.h;
@@ -90,7 +90,9 @@ async function loadPublished(){
  if((valid&&(g.z[i]<-100||g.z[i]>1500||!Number.isFinite(a.depression[i])||a.depression[i]<0||!Number.isFinite(a.accumulation[i])||a.accumulation[i]<g.dx*g.dy*.999))||(!valid&&["slope","depression","accumulation"].some(k=>Number.isFinite(a[k][i])))||(Number.isFinite(a.slope[i])&&(a.slope[i]<0||a.slope[i]>90)))throw Error("Invalid published layer values or NoData masks");
  }
  clear();activate(g,a,"Published DTM · "+g.dx+" × "+g.dy+" m grid · "+m.vertical_datum+" · reviewed "+m.review.date+" · experimental derived layers");
- set("terrainPublishedStatus","North Wexford coastal pilot terrain loaded · "+(100*count/n).toFixed(1)+"% of grid has data (including land and sea in the denominator). Source: Geological Survey Ireland / OPW. Derived layers are experimental, not flood-risk predictions.");
+ const surveyDates=[...new Set(m.sources.map(source=>String(source.capture_date||"Unknown")).filter(Boolean))].join(", ");
+ set("terrainPublishedStatus","North Wexford coastal pilot · "+g.dx+" m grid · survey "+surveyDates+" · "+(100*count/n).toFixed(1)+"% grid coverage (including sea). Experimental terrain, not flood risk.");
+ set("terrainPublishedAttribution","Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. Source NoData preserved; no independent water-body mask or field validation. Survey heights are not current measurements.");
  // Public terrain is loaded automatically, but research controls remain collapsed.
  }catch(e){if(token===request)set("terrainPublishedStatus",(e.message||"Published terrain unavailable")+". Manual import remains available.");}
  finally{clearTimeout(timer);if(button)button.disabled=false;}
