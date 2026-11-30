@@ -145,6 +145,7 @@ function mapping(){
  $("floodBase").addEventListener("change",()=>{map.removeLayer(active);active=$("floodBase").value==="terrain"?topo:street;active.addTo(map);});
  $("floodReset").addEventListener("click",()=>map.setView([52.62,-6.27],11));
  street.addTo(map);layerStatus();
+ try{window.ParknacrossTerrain?.attach(map);}catch(e){set("terrainStatus","Terrain tools unavailable; the reference map remains available.");}
  }catch(e){set("floodMapStatus","Map unavailable. Use the official map links below.");set("floodLayerStatus","Map layers unavailable.");for(const id of ["floodBase","floodRivers","floodCatchments","floodLidar","floodHistory","floodReset"])if($(id))$(id).disabled=true;}
 }
 // Read the documented OPW station-specific public CSV, on demand only.
