@@ -127,6 +127,18 @@
       networksLink.classList.add("active");
       networksLink.setAttribute("aria-current", "page");
     }
+    let floodLink = menu.querySelector('a[href="flood.html"]');
+    if (!floodLink) {
+      floodLink = document.createElement("a");
+      floodLink.href = "flood.html";
+      floodLink.textContent = "Local Flood Mapping";
+      floodLink.setAttribute("role", "menuitem");
+      menu.appendChild(floodLink);
+    }
+    if (location.pathname.endsWith("/flood.html")) {
+      floodLink.classList.add("active");
+      floodLink.setAttribute("aria-current", "page");
+    }
     // One Reports destination in the site menu; both legacy URLs stay reachable.
     const reportLink = menu.querySelector('a[href="monthly.html"]');
     const annualLink = menu.querySelector('a[href="annual.html"]');
@@ -139,7 +151,7 @@
       annualLink?.remove();
     }
     const links = [...menu.querySelectorAll(":scope > a")];
-    const explore = new Set(["climate.html","station.html","networks.html","coast.html","sky.html","records.html","history.html","graphs.html"]);
+    const explore = new Set(["climate.html","station.html","networks.html","coast.html","flood.html","sky.html","records.html","history.html","graphs.html"]);
     const reports = new Set(["summary.html","monthly.html","annual.html","downloads.html"]);
     const groups = [
       ["Explore", links.filter(link => explore.has(link.getAttribute("href")))],
