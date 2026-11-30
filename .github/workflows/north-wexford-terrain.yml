@@ -21,7 +21,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install 'requests==2.32.5'
       - name: Query OPW catalogues and acquire licensed candidate files
-        run: python scripts/prepare-north-wexford-terrain.py acquire --download --out terrain-candidates --limit 12
+        run: python scripts/prepare-north-wexford-terrain.py acquire --download --out terrain-candidates --limit 24
       - uses: actions/upload-artifact@v4
         if: always()
         with:
