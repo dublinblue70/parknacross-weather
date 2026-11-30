@@ -38,7 +38,11 @@ function calendarTotal(readings,now=Date.now()){
  for(const row of Array.isArray(readings)?readings:[]){if(row&&dates.includes(row.day)&&number(row.rain_mm)&&number(row.sample_count)&&Number(row.sample_count)>0)values.set(row.day,Number(row.rain_mm));}
  return {total:[...values.values()].reduce((a,b)=>a+b,0),count:values.size};
 }
-async function archive(){
+let archiveBusy=false,archiveLast=0;
+ async function archive(){
+ if(document.hidden||!$("floodExtraRain")?.open||archiveBusy||Date.now()-archiveLast<900000)return;
+ archiveBusy=true;archiveLast=Date.now();
+ try{
  const results=await Promise.allSettled([get("/history?hours=74"),get("/daily?days=30")]);
  const rows=results[0].status==="fulfilled"?results[0].value.readings:[];
  for(const hours of [24,72]){
@@ -49,10 +53,11 @@ async function archive(){
  const result=calendarTotal(results[1].status==="fulfilled"?results[1].value.days:[]);
  set("flood30",result.count?result.total.toFixed(1)+" mm":"Unavailable");
  set("flood30Note",result.count===30?"30 calendar days · includes today":result.count?"Partial archive · "+result.count+"/30 days":"Daily archive unavailable");
+ }finally{archiveBusy=false;}
 }
-let warnBusy=false;
+let warnBusy=false,warnLast=0;
 async function warnings(){
- if(warnBusy)return;warnBusy=true;
+ if(document.hidden||warnBusy||Date.now()-warnLast<300000)return;warnBusy=true;warnLast=Date.now();
  const list=$("floodWarningList");
  try{
    let data;
@@ -110,12 +115,12 @@ function mapping(){
    L.circleMarker(location.position,{radius:7,color:"#fff",weight:2,fillColor:"#a84c19",fillOpacity:0.9}).bindPopup(content).addTo(historical);
  }
  if($("floodHistory"))layers.push({layer:historical,control:$("floodHistory"),name:"Reported flooding localities",kind:"history"});
- let active=street;
+ let active=street,baseTileError=false;
  const baseStatus=()=>set("floodMapStatus",active===street?"Street map · location reference":"Topographic map · generalised terrain and contours, not flood zones");
  for(const layer of [street,topo]){
-   layer.on("loading",()=>{if(active===layer)set("floodMapStatus","Loading selected basemap…");});
-   layer.on("tileload",()=>{if(active===layer)baseStatus();});
-   layer.on("tileerror",()=>{if(active===layer)set("floodMapStatus","Some basemap tiles unavailable. Try the other basemap or official links.");});
+   layer.on("loading",()=>{if(active===layer){baseTileError=false;set("floodMapStatus","Loading selected basemap…");}});
+   layer.on("tileload",()=>{if(active===layer&&!baseTileError)baseStatus();});
+   layer.on("tileerror",()=>{if(active===layer){baseTileError=true;set("floodMapStatus","Some basemap tiles unavailable. Try the other basemap or official links.");}});
  }
  function layerStatus(){
    const selected=layers.filter(x=>x.control.checked);
@@ -138,7 +143,7 @@ function mapping(){
  }
  for(const x of layers){
    x.layer.on("loading",()=>{x.status="loading";layerStatus();});
-   x.layer.on("tileload",()=>{if(x.status!=="some tiles unavailable")x.status=x.kind==="lidar"?"image received · coverage unverified":"displaying";layerStatus();});
+   x.layer.on("tileload",()=>{if(x.status!=="some tiles unavailable")x.status="image received · coverage unverified";layerStatus();});
    x.layer.on("tileerror",()=>{x.status="some tiles unavailable";layerStatus();});
    x.control.addEventListener("change",()=>{if(x.control.checked){x.status=x.kind==="history"?"locality markers":x.kind==="lidar"?"requested · coverage unverified":"loading";x.layer.addTo(map);}else map.removeLayer(x.layer);layerStatus();legends();});
  }
@@ -163,8 +168,9 @@ function boleanyRows(csv,now=Date.now()){
  }
  return [...rows.values()].sort((a,b)=>a.t-b.t);
 }
-let riverLastAttempt=0,riverLastRows=[];
+let riverLastAttempt=0,riverLastRows=[],riverBusy=false,riverError="";
 function showRiver(rows,now=Date.now()){
+ rows=rows.filter(x=>x.t>=now-86400000&&x.t<=now+120000);
  const last=rows.at(-1),fresh=last&&now-last.t<=90*60000&&last.t<=now+120000;
  set("floodRiverLevel",fresh?last.v.toFixed(2)+" m":"Unavailable");
  set("floodRiverNote",last?(fresh?"Observed ":"Last available (stale) ")+when(last.t)+" Irish time · local staff gauge zero":"No usable recent OPW observation");
@@ -183,8 +189,9 @@ function showRiver(rows,now=Date.now()){
  const label=document.createElementNS(svgNS,"text");label.setAttribute("x","55");label.setAttribute("y","143");label.setAttribute("fill","currentColor");label.setAttribute("font-size","12");label.textContent="Past 24 hours · gaps left blank";svg.append(label);chart.append(svg);
 }
 async function loadRiver(){
- if(Date.now()-riverLastAttempt<900000){showRiver(riverLastRows);return;}
- riverLastAttempt=Date.now();
+ if(riverBusy)return;
+ if(Date.now()-riverLastAttempt<900000){showRiver(riverLastRows);if(riverError)set("floodRiverNote",riverError);return;}
+ riverBusy=true;riverLastAttempt=Date.now();riverError="";
  const button=$("floodRiverRefresh"),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  button.disabled=true;set("floodRiverNote","Checking OPW Boleany observations…");
  try{
@@ -194,13 +201,15 @@ async function loadRiver(){
    const csv=await response.text();if(csv.length>100000)throw Error("Unexpected data");
    riverLastRows=boleanyRows(csv);
    showRiver(riverLastRows);
- }catch(e){riverLastRows=[];showRiver([]);set("floodRiverNote","Direct feed unavailable. Open the official OPW station page for readings.");}
- finally{clearTimeout(timer);button.disabled=false;}
+ }catch(e){riverLastRows=[];showRiver([]);riverError="Direct feed unavailable. Open the official OPW station page for readings.";set("floodRiverNote",riverError);}
+ finally{clearTimeout(timer);button.disabled=false;riverBusy=false;}
 }
 document.addEventListener("DOMContentLoaded",()=>{
- mapping();archive();warnings();
+ mapping();warnings();
+ $("floodExtraRain")?.addEventListener("toggle",()=>{if($("floodExtraRain").open)archive();});
+ archive();
  if($("floodRiverRefresh"))$("floodRiverRefresh").addEventListener("click",loadRiver);
- setInterval(()=>{if(!document.hidden){archive();warnings();}},15*60000);
+ setInterval(()=>{if(!document.hidden){archive();warnings();if(riverLastAttempt&&!riverBusy){showRiver(riverLastRows);if(riverError)set("floodRiverNote",riverError);}}},5*60000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){archive();warnings();}});
 });
 })();
