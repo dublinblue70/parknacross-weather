@@ -41,6 +41,8 @@
 .terrain-workbench .terrain-confirm{display:flex;gap:8px;align-items:flex-start}
 #terrainRamp{height:8px;border-radius:4px;max-width:320px}
 #terrainProfileChart svg{display:block;width:100%;max-height:230px}
+.flood-cahore-trend{margin-top:18px;margin-bottom:16px}
+.flood-cahore-trend[open] #cahoreWaterChart{margin-top:12px}
 </style>
 </head>
 <body><div class="shell">
@@ -67,7 +69,7 @@
 <article><span>Garden soil moisture</span><strong id="floodSoil">Checking…</strong><small id="floodSoilNote">Station garden only</small></article>
 <article><span>Cahore Pier water level</span><strong id="cahoreWaterLevel">Checking…</strong><small id="cahoreWaterTrend"></small><small id="cahoreWaterUpdated">OPW · local gauge zero</small></article>
 </div>
-<details><summary>24-hour Cahore Pier water-level trend</summary><div id="cahoreWaterChart" class="cahore-water-chart">Checking observations…</div></details>
+<details class="flood-cahore-trend"><summary>24-hour Cahore Pier water-level trend</summary><div id="cahoreWaterChart" class="cahore-water-chart">Checking observations…</div></details>
 <article class="info-card" style="margin-top:12px"><h3>Met Éireann warnings · Wexford</h3><p id="floodWarningStatus" role="status">Checking official warning feed…</p><div id="floodWarningList"></div><a href="https://www.met.ie/warnings" target="_blank" rel="noopener noreferrer">Check official warnings ↗</a></article>
 <p class="flood-note">These are local observations, not flood predictions. Cahore heights are measured above its own gauge zero; they are not flood thresholds. <a href="rain.html">Rain Centre</a> · <a href="coast.html">Sea &amp; swim (tides and marine conditions)</a></p>
 <div class="back-links"><a href="https://www.met.ie/warnings" target="_blank" rel="noopener noreferrer">Official Met Éireann warnings ↗</a><a href="https://waterlevel.ie/" target="_blank" rel="noopener noreferrer">OPW water levels ↗</a></div>
