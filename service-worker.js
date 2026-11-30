@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-265-20261130-flood-terrain";
+const CACHE_NAME = "parknacross-v38-4-265-20261130-terrain-publication";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
@@ -226,6 +226,9 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);
+
+  // Never reuse a withdrawn or superseded terrain publication manifest.
+  if (url.origin === self.location.origin && url.pathname.endsWith("/terrain/manifest.json")) return;
 
   // Cache API only accepts safe idempotent resources here. Let non-GET
   // requests pass straight through instead of attempting cache.put().
