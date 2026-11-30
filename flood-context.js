@@ -89,6 +89,27 @@ function mapping(){
  const rivers=L.tileLayer.wms(epa,{layers:"EPA:WATER_RIVNETROUTES",format:"image/png",transparent:true,version:"1.1.1",attribution:attr,opacity:0.9,zIndex:4});
  const catchments=L.tileLayer.wms(epa,{layers:"EPA:WFD_Catchments",format:"image/png",transparent:true,version:"1.1.1",attribution:attr,opacity:0.45,zIndex:3});
  const layers=[{layer:rivers,control:$("floodRivers"),name:"River flow network",id:"EPA:WATER_RIVNETROUTES"},{layer:catchments,control:$("floodCatchments"),name:"WFD catchments",id:"EPA:WFD_Catchments"}];
+ // Use the documented ArcGIS ImageServer export operation, not a guessed WMS layer name.
+ const lidarService="https://gsi.geodata.gov.ie/imagehost/rest/services/Lidar/IE_GSI_LiDAR_DTM_HS_OPW_2m_IE26_ITM_MH_TIFF/ImageServer/exportImage";
+ const Hillshade=L.TileLayer.extend({getTileUrl(coords){
+   const nw=map.options.crs.project(map.unproject(L.point(coords.x*256,coords.y*256),coords.z));
+   const se=map.options.crs.project(map.unproject(L.point((coords.x+1)*256,(coords.y+1)*256),coords.z));
+   const query=new URLSearchParams({bbox:[nw.x,se.y,se.x,nw.y].join(","),bboxSR:"3857",imageSR:"3857",size:"256,256",format:"png32",adjustAspectRatio:"false",f:"image"});
+   return lidarService+"?"+query;
+ }});
+ const hillshade=new Hillshade("",{opacity:0.65,zIndex:2,maxZoom:17,minZoom:11,attribution:'<a href="https://data.gov.ie/dataset/open-topographic-lidar-data">GSI / OPW coastal LiDAR</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'});
+ if($("floodLidar"))layers.push({layer:hillshade,control:$("floodLidar"),name:"Coastal LiDAR hillshade",kind:"lidar"});
+ const historical=L.layerGroup();
+ const localities=[{name:"Gorey",position:[52.6761,-6.2928]},{name:"Courtown",position:[52.64482,-6.22782]}];
+ for(const location of localities){
+   const content=document.createElement("div"),title=document.createElement("strong"),detail=document.createElement("p"),link=document.createElement("a");
+   title.textContent=location.name+" · 3 November 2022";
+   detail.textContent="Reported flooding in this locality. Marker represents the town centre, not the actual flood location or extent.";
+   link.href="https://www.rte.ie/news/regional/2022/1103/1333072-gorey-flooding/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Source: RTÉ report";
+   content.append(title,detail,link);
+   L.circleMarker(location.position,{radius:7,color:"#fff",weight:2,fillColor:"#a84c19",fillOpacity:0.9}).bindPopup(content).addTo(historical);
+ }
+ if($("floodHistory"))layers.push({layer:historical,control:$("floodHistory"),name:"Reported flooding localities",kind:"history"});
  let active=street;
  const baseStatus=()=>set("floodMapStatus",active===street?"Street map · location reference":"Topographic map · generalised terrain and contours, not flood zones");
  for(const layer of [street,topo]){
@@ -103,6 +124,11 @@ function mapping(){
  function legends(){
    const target=$("floodLegends");target.replaceChildren();
    for(const x of layers.filter(x=>x.control.checked)){
+     if(x.kind){
+       const note=document.createElement("p");
+       note.textContent=x.kind==="lidar"?"Grey relief: 2 m source grid, 2006–07 coastal survey. Zoom in to level 11 or higher. Coverage is patchy and may be absent locally; blank tiles are not evidence of low risk. Shading does not represent elevation values or flood depth.":"Orange markers: documented locality references, not individual flood sites or inundation boundaries.";
+       target.append(note);continue;
+     }
      const label=document.createElement("span");label.textContent=x.name+" · EPA legend";
      const img=document.createElement("img");img.alt=x.name+" legend from EPA";img.loading="lazy";
      img.src=epa+"?"+new URLSearchParams({service:"WMS",version:"1.1.1",request:"GetLegendGraphic",format:"image/png",layer:x.id});
@@ -112,17 +138,67 @@ function mapping(){
  }
  for(const x of layers){
    x.layer.on("loading",()=>{x.status="loading";layerStatus();});
-   x.layer.on("tileload",()=>{if(x.status!=="some tiles unavailable")x.status="displaying";layerStatus();});
+   x.layer.on("tileload",()=>{if(x.status!=="some tiles unavailable")x.status=x.kind==="lidar"?"image received · coverage unverified":"displaying";layerStatus();});
    x.layer.on("tileerror",()=>{x.status="some tiles unavailable";layerStatus();});
-   x.control.addEventListener("change",()=>{if(x.control.checked){x.status="loading";x.layer.addTo(map);}else map.removeLayer(x.layer);layerStatus();legends();});
+   x.control.addEventListener("change",()=>{if(x.control.checked){x.status=x.kind==="history"?"locality markers":x.kind==="lidar"?"requested · coverage unverified":"loading";x.layer.addTo(map);}else map.removeLayer(x.layer);layerStatus();legends();});
  }
  $("floodBase").addEventListener("change",()=>{map.removeLayer(active);active=$("floodBase").value==="terrain"?topo:street;active.addTo(map);});
  $("floodReset").addEventListener("click",()=>map.setView([52.62,-6.27],11));
  street.addTo(map);layerStatus();
- }catch(e){set("floodMapStatus","Map unavailable. Use the official map links below.");set("floodLayerStatus","Map layers unavailable.");for(const id of ["floodBase","floodRivers","floodCatchments","floodReset"])if($(id))$(id).disabled=true;}
+ }catch(e){set("floodMapStatus","Map unavailable. Use the official map links below.");set("floodLayerStatus","Map layers unavailable.");for(const id of ["floodBase","floodRivers","floodCatchments","floodLidar","floodHistory","floodReset"])if($(id))$(id).disabled=true;}
+}
+// Read the documented OPW station-specific public CSV, on demand only.
+// A browser CORS failure is reported rather than silently substituting a gauge.
+function boleanyRows(csv,now=Date.now()){
+ const rows=new Map();
+ for(const line of String(csv||"").replace(/^\uFEFF/,"").split(/\r?\n/)){
+   const cols=line.split(",").map(x=>x.trim().replace(/^"|"$/g,""));
+   let m=cols[0]?.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*(?:UTC|Z))?$/i);
+   let t;
+   if(m)t=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0));
+   else{m=cols[0]?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);if(m)t=Date.UTC(+m[3],+m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0));}
+   if(!/^[+-]?\d+(?:\.\d+)?$/.test(cols[1]||""))continue;
+   const v=Number(cols[1]);if(Number.isFinite(t)&&t>=now-24*3600000&&t<=now+120000&&v>=-10&&v<=30)rows.set(t,{t,v});
+ }
+ return [...rows.values()].sort((a,b)=>a.t-b.t);
+}
+let riverLastAttempt=0,riverLastRows=[];
+function showRiver(rows,now=Date.now()){
+ const last=rows.at(-1),fresh=last&&now-last.t<=90*60000&&last.t<=now+120000;
+ set("floodRiverLevel",fresh?last.v.toFixed(2)+" m":"Unavailable");
+ set("floodRiverNote",last?(fresh?"Observed ":"Last available (stale) ")+when(last.t)+" Irish time · local staff gauge zero":"No usable recent OPW observation");
+ const prior=fresh?[...rows].reverse().find(x=>last.t-x.t>=30*60000&&last.t-x.t<=90*60000):null;
+ set("floodRiverTrend",prior?last.v-prior.v>=.03?"Rising":last.v-prior.v<=-.03?"Falling":"Little change":"Trend unavailable");
+ const chart=$("floodRiverChart");if(!chart)return;chart.replaceChildren();
+ if(rows.length<2){chart.textContent="Not enough recent observations for a trend chart.";return;}
+ const svgNS="http://www.w3.org/2000/svg",svg=document.createElementNS(svgNS,"svg");
+ svg.setAttribute("viewBox","0 0 640 150");svg.setAttribute("role","img");svg.setAttribute("aria-label","Boleany water levels over the preceding 24 hours, metres above local gauge zero");
+ const lo=Math.min(...rows.map(x=>x.v)),hi=Math.max(...rows.map(x=>x.v)),pad=Math.max(.02,(hi-lo)*.1);
+ const y=v=>120-100*(v-lo+pad)/(hi-lo+2*pad),x=t=>55+565*(t-(now-86400000))/86400000;
+ for(const v of [hi,lo]){const text=document.createElementNS(svgNS,"text");text.setAttribute("x","48");text.setAttribute("y",String(y(v)+4));text.setAttribute("text-anchor","end");text.setAttribute("fill","currentColor");text.setAttribute("font-size","12");text.textContent=v.toFixed(2)+" m";svg.append(text);}
+ let d="",previous=null;
+ for(const row of rows){d+=(previous&&row.t-previous.t<=45*60000?"L":"M")+x(row.t).toFixed(1)+" "+y(row.v).toFixed(1)+" ";previous=row;}
+ const path=document.createElementNS(svgNS,"path");path.setAttribute("d",d);path.setAttribute("fill","none");path.setAttribute("stroke","#74d4e5");path.setAttribute("stroke-width","2");svg.append(path);
+ const label=document.createElementNS(svgNS,"text");label.setAttribute("x","55");label.setAttribute("y","143");label.setAttribute("fill","currentColor");label.setAttribute("font-size","12");label.textContent="Past 24 hours · gaps left blank";svg.append(label);chart.append(svg);
+}
+async function loadRiver(){
+ if(Date.now()-riverLastAttempt<900000){showRiver(riverLastRows);return;}
+ riverLastAttempt=Date.now();
+ const button=$("floodRiverRefresh"),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ button.disabled=true;set("floodRiverNote","Checking OPW Boleany observations…");
+ try{
+   const url="https://waterlevel.ie/data/day/11001_0001.csv?"+Math.floor(Date.now()/900000);
+   const response=await fetch(url,{cache:"default",signal:controller.signal});
+   if(!response.ok)throw Error("Feed unavailable");
+   const csv=await response.text();if(csv.length>100000)throw Error("Unexpected data");
+   riverLastRows=boleanyRows(csv);
+   showRiver(riverLastRows);
+ }catch(e){riverLastRows=[];showRiver([]);set("floodRiverNote","Direct feed unavailable. Open the official OPW station page for readings.");}
+ finally{clearTimeout(timer);button.disabled=false;}
 }
 document.addEventListener("DOMContentLoaded",()=>{
  mapping();archive();warnings();
+ if($("floodRiverRefresh"))$("floodRiverRefresh").addEventListener("click",loadRiver);
  setInterval(()=>{if(!document.hidden){archive();warnings();}},15*60000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){archive();warnings();}});
 });
