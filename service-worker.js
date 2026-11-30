@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-265-20261130-terrain-publication";
+const CACHE_NAME = "parknacross-v38-4-265-20261130-flood-terrain-ui";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
@@ -242,7 +242,11 @@ self.addEventListener("fetch", event => {
     url.hostname.includes("openstreetmap.org") ||
     url.hostname.includes("met.ie") ||
     url.hostname.includes("marine.ie") ||
-    url.hostname === "api.open-meteo.com"
+    url.hostname === "api.open-meteo.com" ||
+    url.hostname === "waterlevel.ie" ||
+    url.hostname === "gis.epa.ie" ||
+    url.hostname === "gsi.geodata.gov.ie" ||
+    url.hostname === "tile.openmaps.fr"
   ) return;
 
   if (request.mode === "navigate") {
