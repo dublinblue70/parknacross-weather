@@ -98,11 +98,8 @@
    else if(rs.rate===null){set("rainEventTotal","Current rain status unavailable");set("rainEventStart","Live reading could not be checked");set("rainEventText","Current rain status cannot be confirmed. Showing available archive totals.");}
    else{set("rainEventTotal","No active event");set("rainEventStart","No current gauge rain measured");set("rainEventText","No current rainfall confirmed by the dedicated gauge.");}
    if(results[1].status==="fulfilled")renderChart(d.days);else{if(chart){chart.destroy();chart=null;}set("rainChartNote","Daily rainfall history is temporarily unavailable. Try Refresh rain data.");dailyRows=[];const more=$("rainDailyMore");if(more)more.hidden=true;const table=$("rainDailyTable");if(table)table.innerHTML='<tr><td colspan="2">Daily totals unavailable.</td></tr>';}
-   set("rainEventCount",usable(e.event_count)?String(Number(e.event_count)):"--");
-   set("largestRainEvent",e.largest_event&&usable(e.largest_event.total_mm)?`${n(e.largest_event.total_mm)} mm`:"--");
-   set("largestRainEventDate",e.largest_event?.start_at?dt(e.largest_event.start_at):"--");
    set("peakRainEventRate",e.highest_rate_event&&usable(e.highest_rate_event.peak_rate_mm_h)?`${n(e.highest_rate_event.peak_rate_mm_h)} mm/h`:"--");
-   set("peakRainEventDate",e.highest_rate_event?.start_at?dt(e.highest_rate_event.start_at):"--");
+   set("peakRainEventDate",e.highest_rate_event?.start_at?`Event began ${dt(e.highest_rate_event.start_at)}`:"--");
    set("longestDryInterval",usable(e.longest_dry_hours)?`${n(e.longest_dry_hours)} h`:"--");
   }catch(e){set("rainEventText","Rainfall summary temporarily unavailable.");set("rainLoadStatus","Rainfall sources could not be reached. Use Refresh rain data to try again.");}
   finally{loading=false;if(button){button.disabled=false;button.textContent="Refresh rain data";}}
