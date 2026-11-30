@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/north-wexford-terrain.yml'
+concurrency:
+  group: north-wexford-terrain-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -25,7 +28,7 @@ jobs:
           name: north-wexford-terrain-candidates-unreviewed
           path: terrain-candidates/
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 7
   live-check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -43,4 +46,4 @@ jobs:
           name: north-wexford-live-browser-verification
           path: terrain-live-check/
           if-no-files-found: warn
-          retention-days: 3
+          retention-days: 7
