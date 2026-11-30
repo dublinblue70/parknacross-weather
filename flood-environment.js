@@ -51,13 +51,13 @@ async function toggleVector(s){
  s.pending=true;set(s.status,"Requesting official features…");
  try{
  const data=await json(s.url,arcParams(extent.join(","),"esriGeometryEnvelope",s.field,true));
- if(!data.features.length){set(s.status,"No mapped features returned for pilot area.");return;}
+ if(!data.features.length){check.checked=false;set(s.status,"No mapped features returned for pilot area.");return;}
  if(data.features.some(f=>!f.geometry||!["Polygon","MultiPolygon"].includes(f.geometry.type)))throw Error("Unexpected geometry");
  s.layer=L.geoJSON(data,{style:f=>({color:s.color(f.properties?.[s.field]),fillColor:s.color(f.properties?.[s.field]),weight:1,opacity:.85,fillOpacity:.42}),attribution:s.attr,interactive:true,onEachFeature:(f,l)=>{
  const n=document.createElement("span");n.textContent=s.name+": "+label(f.properties?.[s.field])+" · indicative 1:40,000 mapping";
  l.bindPopup(n);
  }});
- s.label=data.features.length+" features received · pilot extent only; source scale 1:40,000";
+ s.label=data.features.length+" features intersecting the pilot · source scale 1:40,000";
  if(check.checked){s.layer.addTo(map);set(s.status,s.label);}
  else set(s.status,"Off");
  }catch(e){if(check.checked){check.checked=false;set(s.status,"Unavailable or incomplete: "+e.message+". See official source.");}else set(s.status,"Off");}
