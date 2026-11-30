@@ -78,7 +78,7 @@
     @media(max-width:640px){main{padding:18px 13px}.grid{grid-template-columns:1fr}.custom{display:grid;grid-template-columns:1fr}.custom input{width:100%}}
   </style>
 <link rel="stylesheet" href="site-help.css?v=20261008-v38-4-170"><link rel="stylesheet" href="explore-weather.css?v=20261008-v38-4-170"><script src="visibility-refresh.js?v=20261008-v38-4-170"></script><link rel="stylesheet" href="website-usability.css?v=20261008-v38-4-170"><script src="site-request.js?v=20261027-v38-4-232"></script><script src="weather-warnings.js?v=20261027-v38-4-232"></script><link rel="stylesheet" href="review-ui.css?v=20261101-platform-review"><link rel="stylesheet" href="site-polish.css?v=20261106-v38-4-248-audit">
-<script src="site-polish.js?v=20261113-sensor-language" defer></script>
+<script src="site-polish.js?v=20261130-download-cleanup" defer></script>
 <link rel="preconnect" href="https://parknacross-weather.dave-s-carter.workers.dev/" crossorigin>
   <link rel="stylesheet" href="weather-icons.css?v=20261109-sitewide-svg1">
   <script src="weather-icons.js?v=20261109-sitewide-svg1" defer></script>
@@ -97,16 +97,16 @@
   <section class="hero"><h1>Ardamine weather data archive</h1><p>Download historical observations from the Parknacross station in Ardamine, Co. Wexford as CSV. Available fields and sensor-specific coverage are explained below.</p></section>
   <div id="archiveCoverage" class="note" role="status" aria-live="polite">Checking available archive dates…</div>
   <section class="grid">
-    <article class="card"><h2>Last 7 days</h2><p>A compact export for recent analysis.</p><button type="button" class="button export" data-days="7" data-name="7-days">Download CSV</button><button type="button" class="button preview-export" data-days="7">Preview this download</button></article>
-    <article class="card"><h2>Last 30 days</h2><p>Useful for monthly charts and comparisons.</p><button type="button" class="button export" data-days="30" data-name="30-days">Download CSV</button><button type="button" class="button preview-export" data-days="30">Preview this download</button></article>
-    <article class="card"><h2>Last 90 days</h2><p>A broader seasonal view of the station archive.</p><button type="button" class="button export" data-days="90" data-name="90-days">Download CSV</button><button type="button" class="button preview-export" data-days="90">Preview this download</button></article>
-    <article class="card"><h2>Last 365 days</h2><p>Up to one year of observations.</p><button type="button" class="button export" data-days="365" data-name="365-days">Download CSV</button><button type="button" class="button preview-export" data-days="365">Preview this download</button></article>
+    <article class="card"><h2>Last 7 days</h2><p>A compact export for recent analysis.</p><button type="button" class="button export" data-days="7" data-name="7-days">Download CSV</button><p class="export-coverage" style="margin:12px 0 0">Five-minute weather observations · CSV format</p></article>
+    <article class="card"><h2>Last 30 days</h2><p>Useful for monthly charts and comparisons.</p><button type="button" class="button export" data-days="30" data-name="30-days">Download CSV</button><p class="export-coverage" style="margin:12px 0 0">Five-minute weather observations · CSV format</p></article>
+    <article class="card"><h2>Last 90 days</h2><p>A broader seasonal view of the station archive.</p><button type="button" class="button export" data-days="90" data-name="90-days">Download CSV</button><p class="export-coverage" style="margin:12px 0 0">Five-minute weather observations · CSV format</p></article>
+    <article class="card"><h2>Last 365 days</h2><p>Up to one year of observations.</p><button type="button" class="button export" data-days="365" data-name="365-days">Download CSV</button><p class="export-coverage" style="margin:12px 0 0">Five-minute weather observations · CSV format</p></article>
     <article class="card"><h2>Automatic archive backup</h2><p id="backupStatusText">Checking whether the separate archive backup is active…</p><a class="button" href="status.html">View backup health</a></article>
   </section>
-  <section class="card" aria-labelledby="downloadPreviewHeading"><h2 id="downloadPreviewHeading">Download preview</h2><p id="downloadPreviewStatus" role="status">Choose a preview to check available observations and fields before downloading.</p><div id="downloadPreview"></div></section><section class="card" aria-labelledby="customRangeHeading">
+  <section class="card" aria-labelledby="customRangeHeading">
     <h2 id="customRangeHeading">Choose a date range</h2>
     <p>Export any period of up to 365 days from the archive.</p>
-    <div class="custom"><label for="exportFrom">From</label><input type="date" id="exportFrom" required><label for="exportTo">To</label><input type="date" id="exportTo" required><button type="button" class="button" id="customExportButton">Download date range CSV</button><button type="button" class="button" id="previewCustomExport">Preview date range</button></div>
+    <div class="custom"><label for="exportFrom">From</label><input type="date" id="exportFrom" required><label for="exportTo">To</label><input type="date" id="exportTo" required><button type="button" class="button" id="customExportButton">Download date range CSV</button></div>
     <p class="range-hint" id="customRangeLimit">Irish local dates are used. The range can include up to 365 days. For very large exports, check your browser’s downloads list after the request; if it fails, try smaller consecutive date ranges. Missing observations are not filled in.</p>
   </section>
   <div id="downloadStatus" class="status" aria-live="polite"></div>
@@ -115,11 +115,11 @@
 </main>
 <footer><span>© <span id="year"></span> Parknacross Weather</span><span>Hyperlocal weather observations · Ardamine, Co. Wexford, Ireland</span><nav class="footer-links" aria-label="Parknacross Weather links"><a href="mailto:info@parknacrossweather.ie" aria-label="Email Parknacross Weather">Email</a><span aria-hidden="true">·</span><a href="https://www.facebook.com/1361994206992789" target="_blank" rel="noopener noreferrer" aria-label="Parknacross Weather on Facebook">Facebook</a><span aria-hidden="true">·</span><a href="https://x.com/ParknacrossWx" target="_blank" rel="noopener noreferrer" aria-label="Parknacross Weather on X, @ParknacrossWx">X</a><span aria-hidden="true">·</span><a href="install.html">Install help</a><span aria-hidden="true">·</span><a href="privacy.html">Privacy</a></nav></footer>
 </div>
-<script src="downloads.js?v=20261106-row-estimates"></script>
+<script src="downloads.js?v=20261130-simplified-downloads"></script>
 <script src="pwa-update.js?v=20261008-v38-4-170"></script>
 <script src="offline.js?v=20261010-v38-4-190"></script>
 <script src="accessibility.js?v=20260924-v38-4-97"></script>
 <script src="navigation.js?v=20261121-coastal-ui-v1"></script>
-<script src="site-help.js?v=20261008-v38-4-170"></script><script src="download-preview.js?v=20261008-v38-4-170"></script><script>document.getElementById("year").textContent=new Date().getFullYear()</script><script src="review-tools.js?v=20261026-v38-4-232" defer></script></body>
+<script src="site-help.js?v=20261008-v38-4-170"></script><script>document.getElementById("year").textContent=new Date().getFullYear()</script><script src="review-tools.js?v=20261026-v38-4-232" defer></script></body>
 </html>
 
