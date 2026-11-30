@@ -41,7 +41,7 @@ async function downloadUrl(url,label,button,description){
     const guidance=message==="Date range exceeds 365 days"?"Choose a range of 365 days or fewer."
       :message==="Date range is outside available archive coverage"?"Choose dates within the available archive coverage."
       :message==="No saved readings in this period"?"There are no saved observations in this date range. Choose another period."
-      :message==="Export preview failed"?"The export preview could not be confirmed. Retry, or select a shorter period in the custom date range."
+      :message==="Export preview failed"?"The download could not be checked. Retry, or choose a shorter date range."
       :error?.name==="TimeoutError"||error?.name==="AbortError"?"The export check timed out. Please retry or use a shorter date range."
       :"Download failed. Please check the dates and try again.";
     status(guidance,"bad");
@@ -83,23 +83,34 @@ async function loadBackupStatus(){
   catch{el.textContent="Backup status is temporarily unavailable.";}
 }
 document.addEventListener("DOMContentLoaded",()=>{
-  const section=document.createElement("section"),heading=document.createElement("h2"),note=document.createElement("p"),choices=document.createElement("div"),all=document.createElement("button");section.className="review-panel";section.id="exportFields";heading.textContent="Choose CSV fields";note.textContent="Time fields are always included. Select all fields for a complete backup; a custom selection changes only the download, not the archive. Larger files download directly through the browser. Coverage appears before the request.";choices.className="review-grid";all.type="button";all.textContent="Select all measurements";
+  const section=document.createElement("section"),heading=document.createElement("h2"),note=document.createElement("p"),choices=document.createElement("div"),all=document.createElement("button");section.className="review-panel";section.id="exportFields";heading.textContent="Choose CSV fields";note.textContent="Time fields are always included. Select all fields for a complete backup; a custom selection changes only the download, not the archive. Larger files download directly through the browser. Available archive dates are shown above.";choices.className="review-grid";all.type="button";all.textContent="Select all measurements";
   const fields=["temperature_c","feels_like_c","humidity","dew_point_c","wind_speed_kmh","wind_gust_kmh","wind_direction_deg","pressure_hpa","rain_rate_mm_h","rain_daily_mm","solar_w_m2","uv_index","battery_v",...SENSOR_EXPORT_FIELDS],boxes=[];
   let selectionAvailable=false;note.textContent="Checking whether column selection is available. Complete CSV downloads remain available.";all.disabled=true;
   for(const field of fields){const label=document.createElement("label"),box=document.createElement("input");box.type="checkbox";box.checked=true;box.disabled=true;box.value=field;boxes.push(box);label.append(box,document.createTextNode(" "+field));choices.append(label);}section.append(heading,note,all,choices);document.querySelector("main .grid")?.before(section);all.addEventListener("click",()=>boxes.forEach(box=>box.checked=true));window.ParknacrossExportFields={selected:()=>!selectionAvailable?null:!boxes.some(b=>b.checked)?[]:boxes.every(b=>b.checked)?null:["epoch","received_at","observation_time_ireland",...boxes.filter(b=>b.checked).map(b=>b.value)]};
 
   fetch((globalThis.PARKNACROSS_API_BASE||"https://parknacross-weather.dave-s-carter.workers.dev")+"/site-capabilities",{cache:"no-store",signal:AbortSignal.timeout(10000)}).then(r=>{if(!r.ok)throw Error();return r.json();}).then(data=>{selectionAvailable=data.features?.selected_export_fields===true;boxes.forEach(box=>box.disabled=!selectionAvailable);all.disabled=!selectionAvailable;note.textContent=selectionAvailable?"Time fields are always included. Choose measurements below; complete exports remain available. Large files download directly through your browser.":"Column selection will be available after the data-service update. Complete CSV downloads remain available.";}).catch(()=>{note.textContent="Column selection could not be verified. Complete CSV downloads remain available.";});
   for(const id of ["exportFrom","exportTo"]){for(const event of ["input","change"])$(id)?.addEventListener(event,()=>{rangeEdited=true;});}
-  // Estimate the maximum five-minute observation rows before downloading.
-  // Real counts are returned by Preview and may be lower if the archive has gaps.
-  document.querySelectorAll(".export[data-days]").forEach(button=>{
-    const days=Number(button.dataset.days);
-    if(!Number.isFinite(days)||days<=0)return;
-    const note=document.createElement("p");
-    note.className="export-estimate";
-    note.textContent=`Up to ~${Math.round(days*288).toLocaleString("en-IE")} five-minute readings (estimate; use Preview for actual coverage).`;
-    button.closest(".card")?.appendChild(note);
-  });
+  // Load actual saved date bounds only as each download card approaches the viewport.
+  const cards=[...document.querySelectorAll(".export[data-days]")];
+  async function loadCardCoverage(button){
+    const note=button.closest(".card")?.querySelector(".export-coverage");
+    if(!note||note.dataset.requested)return;
+    note.dataset.requested="true";
+    try{
+      const response=await fetch(BASE+"/export-preview?"+new URLSearchParams({days:button.dataset.days}),{cache:"no-store",signal:AbortSignal.timeout(20000)});
+      if(!response.ok)throw Error("Coverage unavailable");
+      const data=await response.json();
+      if(data.count===0){note.textContent="No saved observations in this period.";return;}
+      const first=Number(data.first_epoch),last=Number(data.last_epoch);
+      if(data.first_epoch==null||data.last_epoch==null||!Number.isFinite(first)||!Number.isFinite(last)||first<=0||last<first)return;
+      const from=archiveDate(first*1000),to=archiveDate(last*1000);
+      if(from&&to)note.textContent="Available: "+(from===to?from:from+" – "+to);
+    }catch{/* Keep the format note; the overall archive coverage is shown above. */}
+  }
+  if("IntersectionObserver" in window){
+    const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){observer.unobserve(entry.target);loadCardCoverage(entry.target);}}},{rootMargin:"100px"});
+    cards.forEach(button=>observer.observe(button));
+  }else{cards.forEach(loadCardCoverage);}
   document.querySelectorAll(".export").forEach(button=>button.addEventListener("click",()=>download(button.dataset.days,button.dataset.name,button)));
   $("customExportButton")?.addEventListener("click",event=>downloadCustom(event.currentTarget));
   setRangeDefaults(null);loadArchiveCoverage();loadBackupStatus();
