@@ -1,0 +1,126 @@
+/* Browser-only numerical terrain tools. User files are never uploaded. */
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id),set=(id,s)=>{if($(id))$(id).textContent=s;};
+const core=window.ParknacrossTerrainCore;
+const ITM="+proj=tmerc +lat_0=53.5 +lon_0=-8 +k=0.99982 +x_0=600000 +y_0=750000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs";
+const coverage="https://gsi.geodata.gov.ie/server/rest/services/Lidar/IE_GSI_LiDAR_Coverage_OPW_IE26_ITM/FeatureServer/3/query";
+let map,grid,analysis,overlay,profileLine,first,mode="inspect",request=0,loaded=false;
+const fmt=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):"No data";
+function toXY(ll){return window.proj4("EPSG:4326",ITM,[ll.lng,ll.lat]);}
+function toLL(x,y){const [lon,lat]=window.proj4(ITM,"EPSG:4326",[x,y]);return L.latLng(lat,lon);}
+function clearProfile(){first=null;if(profileLine)profileLine.remove();profileLine=null;$("terrainProfileChart").replaceChildren();set("terrainProfileNote","Choose profile mode and click two map points.");}
+function clear(){
+ grid=null;analysis=null;loaded=false;if(overlay)overlay.remove();overlay=null;clearProfile();
+ for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear"])$(id).disabled=true;
+ set("terrainLegend","No numerical terrain layer loaded.");set("terrainReadout","Load a DTM to inspect map values.");
+}
+async function tiff(file){
+ const mod=await import("https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm");
+ const tif=await mod.fromBlob(file),im=await tif.getImage(),keys=im.getGeoKeys();
+ if(Number(keys.ProjectedCSTypeGeoKey)!==2157||Number(keys.GTRasterTypeGeoKey||1)!==1||im.getSamplesPerPixel()!==1)throw Error("Use a single-band pixel-area GeoTIFF in EPSG:2157. Reproject/export in QGIS.");
+ const w=im.getWidth(),h=im.getHeight();if(w<3||h<3||w*h>1048576||w>2048||h>2048)throw Error("Crop to at most 1,048,576 cells and 2048 per side in QGIS.");
+ const fd=im.getFileDirectory();if(fd.ModelTransformation||fd.ModelTransformationTag)throw Error("Rotated or transformed TIFF: export a north-up raster in QGIS.");
+ const [x,y]=im.getOrigin(),[dx,ry]=im.getResolution();if(!(dx>0&&ry<0))throw Error("Use a north-up raster with metre cells.");
+ const nodata=im.getGDALNoData(),a=(await im.readRasters({samples:[0]}))[0];
+ const z=Float64Array.from(a,n=>Number.isFinite(n)&&n>=-100&&n<=1500&&(nodata===null||n!==nodata)?n:NaN);
+ return core.validate({w,h,x,y,dx,dy:-ry,z});
+}
+async function load(){
+ const file=$("terrainFile").files[0];if(!file)return;
+ if(!$("terrainConfirm").checked){set("terrainStatus","Confirm the file is a bare-earth DTM in EPSG:2157, metre heights, not hillshade or DSM.");return;}
+ if(!map||!window.proj4||!core){set("terrainStatus","Map or projection library unavailable. Try reloading.");return;}
+ if(file.size>50000000){set("terrainStatus","File exceeds 50 MB. Crop the DTM in QGIS.");return;}
+ const token=++request;clear();$("terrainLoad").disabled=true;
+ set("terrainStatus","Reading numerical elevations and computing experimental layers…");
+ try{
+ const g=/\.asc$/i.test(file.name)?core.ascii(await file.text()):await tiff(file);
+ if(token!==request)return;
+ const corners=[[g.x,g.y],[g.x+g.w*g.dx,g.y],[g.x,g.y-g.h*g.dy],[g.x+g.w*g.dx,g.y-g.h*g.dy]].map(p=>toLL(...p));
+ const bounds=L.latLngBounds(corners);
+ if(!bounds.intersects(L.latLngBounds([52.35,-6.65],[52.95,-5.95])))throw Error("Raster does not intersect the North Wexford study area.");
+ const a=core.analyze(g);grid=g;analysis=a;grid.bounds=bounds;loaded=true;
+ for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear"])$(id).disabled=false;
+ $("terrainLayer").value="elevation";$("terrainMode").value="inspect";mode="inspect";
+ const datum=$("terrainDatum").value.trim()||"vertical datum not supplied";
+ set("terrainStatus",file.name+" · "+g.w+" × "+g.h+" cells · "+g.dx.toFixed(2)+" × "+g.dy.toFixed(2)+" m · "+datum+" · user-supplied, not independently verified.");
+ map.fitBounds(bounds,{maxZoom:16});draw();
+ }catch(e){if(token===request){clear();set("terrainStatus",e.message||"Unable to read terrain file.");}}
+ finally{if(token===request)$("terrainLoad").disabled=false;}
+}
+const palettes={
+ elevation:[[27,90,120],[93,163,120],[222,199,136],[129,92,69]],
+ slope:[[223,239,214],[125,182,104],[229,170,59],[159,58,43]],
+ depression:[[220,238,249],[96,167,210],[30,94,164],[62,29,116]],
+ accumulation:[[227,240,229],[137,187,172],[45,128,175],[29,46,124]]
+};
+function draw(){
+ if(!loaded)return;
+ if(overlay)overlay.remove();
+ const key=$("terrainLayer").value,a=analysis[key],g=grid;if(!a)return;
+ let min=Infinity,max=-Infinity;
+ for(const v of a)if(Number.isFinite(v)){min=Math.min(min,v);max=Math.max(max,v);}
+ if(!Number.isFinite(min)){set("terrainLegend","No valid cells for selected layer.");return;}
+ const canvas=document.createElement("canvas"),w=Math.min(g.w,512),h=Math.min(g.h,512);canvas.width=w;canvas.height=h;
+ const ctx=canvas.getContext("2d"),im=ctx.createImageData(w,h);
+ const nw=map.options.crs.project(g.bounds.getNorthWest()),se=map.options.crs.project(g.bounds.getSouthEast());
+ const norm=v=>key==="accumulation"?Math.log1p(Math.max(0,v-min))/Math.log1p(Math.max(1,max-min)):(v-min)/(max-min||1);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const ll=map.options.crs.unproject(L.point(nw.x+(se.x-nw.x)*(x+.5)/w,nw.y+(se.y-nw.y)*(y+.5)/h)),p=toXY(ll),v=core.sample(g,p[0],p[1],a);
+ if(!Number.isFinite(v))continue;
+ const t=Math.max(0,Math.min(1,norm(v)))*3,k=Math.min(2,Math.floor(t)),f=t-k,colors=palettes[key],idx=(y*w+x)*4;
+ for(let c=0;c<3;c++)im.data[idx+c]=Math.round(colors[k][c]*(1-f)+colors[k+1][c]*f);im.data[idx+3]=255;
+ }
+ ctx.putImageData(im,0,0);
+ overlay=L.imageOverlay(canvas.toDataURL(),g.bounds,{opacity:Number($("terrainOpacity").value)/100,interactive:false,zIndex:6}).addTo(map);
+ const units=key==="slope"?"°":key==="accumulation"?" m²":" m";
+ set("terrainLegend",fmt(min)+units+" to "+fmt(max)+units+(key==="accumulation"?" · logarithmic colour scale; contributing area inside the loaded grid only":key==="depression"?" · filled minus original terrain; not flood depth":" · linear colour scale")+". Transparent cells are missing data.");
+ $("terrainRamp").style.background="linear-gradient(90deg,"+palettes[key].map(c=>"rgb("+c.join(",")+")").join(",")+")";
+}
+function profile(a,b){
+ const p=toXY(a),q=toXY(b),length=Math.hypot(q[0]-p[0],q[1]-p[1]),step=Math.min(grid.dx,grid.dy),n=Math.max(2,Math.min(1024,Math.ceil(length/step)+1));
+ if(length===0){set("terrainProfileNote","Choose two distinct points.");return;}
+ const values=Array.from({length:n},(_,i)=>core.sample(grid,p[0]+(q[0]-p[0])*i/(n-1),p[1]+(q[1]-p[1])*i/(n-1)));
+ const valid=values.filter(Number.isFinite),chart=$("terrainProfileChart");chart.replaceChildren();
+ if(profileLine)profileLine.remove();profileLine=L.polyline([a,b],{color:"#f8d37a",weight:3}).addTo(map);
+ if(!valid.length){set("terrainProfileNote","No DTM coverage along the selected line.");return;}
+ const lo=Math.min(...valid),hi=Math.max(...valid),pad=Math.max(1,(hi-lo)*.1),ns="http://www.w3.org/2000/svg";
+ const el=(name,attrs,txt)=>{const e=document.createElementNS(ns,name);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(txt)e.textContent=txt;return e;};
+ const svg=el("svg",{viewBox:"0 0 640 180",role:"img","aria-label":"Terrain elevation profile; gaps indicate missing values"});
+ const Y=v=>145-120*(v-lo+pad)/(hi-lo+2*pad);
+ let d="",prev=false;values.forEach((v,i)=>{if(!Number.isFinite(v)){prev=false;return;}d+=(prev?"L":"M")+(55+565*i/(n-1)).toFixed(2)+" "+Y(v).toFixed(2)+" ";prev=true;});
+ svg.append(el("path",{d,fill:"none",stroke:"#74d4e5","stroke-width":2}));
+ for(const v of [hi,lo])svg.append(el("text",{x:48,y:Y(v)+4,fill:"currentColor","font-size":12,"text-anchor":"end"},fmt(v)+" m"));
+ svg.append(el("text",{x:55,y:172,fill:"currentColor","font-size":12},"0 m"),el("text",{x:620,y:172,fill:"currentColor","font-size":12,"text-anchor":"end"},fmt(length,0)+" m"));chart.append(svg);
+ set("terrainProfileNote",fmt(length,0)+" m straight-line profile · "+valid.length+"/"+n+" samples covered · "+fmt(lo)+" to "+fmt(hi)+" m. Gaps are not interpolated.");
+}
+async function findCoverage(){
+ if(!map){set("terrainCoverageStatus","Map unavailable; use the official catalogue link.");return;}
+ const loc=map.getCenter(),out=$("terrainCoverageResults");out.replaceChildren();set("terrainCoverageStatus","Checking OPW coastal survey at map centre…");
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ $("terrainCoverage").disabled=true;
+ try{
+ const q=new URLSearchParams({f:"json",where:"1=1",geometry:loc.lng+","+loc.lat,geometryType:"esriGeometryPoint",inSR:"4326",spatialRel:"esriSpatialRelIntersects",outFields:"DATA_NAME,DATA_URL,LICENCE,RESOLUTION,DATECAPTUR,LOCATION",returnGeometry:"false",resultRecordCount:"10"});
+ const res=await fetch(coverage+"?"+q,{signal:controller.signal});if(!res.ok)throw Error("Coverage query failed");
+ const data=await res.json();if(data.error||!Array.isArray(data.features))throw Error("Coverage unavailable");
+ set("terrainCoverageStatus",data.features.length?"OPW catalogue matches at map centre. Download the numeric DTM, not hillshade or DSM.":"No match in this OPW coastal survey at map centre. Other GSI surveys may cover the location.");
+ for(const f of data.features){const a=f.attributes||{},p=document.createElement("p");p.textContent=[a.DATA_NAME,a.LOCATION,a.DATECAPTUR,a.RESOLUTION?String(a.RESOLUTION)+" m":null,a.LICENCE].filter(Boolean).join(" · ");try{const u=new URL(a.DATA_URL);if(u.protocol==="https:"||u.protocol==="http:"){const link=document.createElement("a");link.href=u.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent=" Open official tile download ↗";p.append(link);}}catch{}out.append(p);}
+ }catch{set("terrainCoverageStatus","Coverage service unavailable. Open the official GSI catalogue instead.");}
+ finally{clearTimeout(timeout);$("terrainCoverage").disabled=false;}
+}
+function attach(m){
+ if(map)return;map=m;
+ $("terrainCoverage").addEventListener("click",findCoverage);
+ $("terrainLoad").addEventListener("click",load);
+ $("terrainClear").addEventListener("click",()=>{request++;clear();$("terrainLoad").disabled=false;$("terrainFile").value="";set("terrainStatus","No terrain data loaded.");});
+ $("terrainLayer").addEventListener("change",draw);
+ $("terrainOpacity").addEventListener("input",()=>overlay?.setOpacity(Number($("terrainOpacity").value)/100));
+ $("terrainMode").addEventListener("change",()=>{mode=$("terrainMode").value;clearProfile();});
+ map.on("click",e=>{if(!loaded)return;const p=toXY(e.latlng);
+ if(mode==="profile"){if(!first){first=e.latlng;set("terrainProfileNote","Start selected; click the end point.");}else{profile(first,e.latlng);first=null;}return;}
+ const vals=["elevation","slope","depression","accumulation"].map(k=>core.sample(grid,p[0],p[1],analysis[k]));
+ set("terrainReadout",vals.every(v=>!Number.isFinite(v))?"No numerical terrain coverage at this point.":"Elevation "+fmt(vals[0])+" m · slope "+fmt(vals[1])+"° · terrain depression "+fmt(vals[2])+" m · in-grid contributing area "+fmt(vals[3],0)+" m².");
+ });
+}
+window.ParknacrossTerrain={attach};
+})();
