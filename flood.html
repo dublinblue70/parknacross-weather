@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07131f">
+<meta name="description" content="North Wexford local flood mapping resources, measured rainfall and Cahore Pier water levels, with links to official flood hazard maps.">
+<title>Local Flood Mapping | Parknacross Weather</title>
+<link rel="canonical" href="https://parknacrossweather.ie/flood.html">
+<link rel="manifest" href="manifest.webmanifest?v=20261118-coastal-icons">
+<link rel="icon" href="favicon.svg?v=20261118-coastal-icons" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css?v=20261124-remove-visit-comparison">
+<link rel="stylesheet" href="site-design.css?v=20261121-coastal-ui-v1">
+<link rel="stylesheet" href="footer-links.css?v=20261015-aligned-footer">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="api-routing.js?v=20261010-v38-4-188"></script>
+<style>
+.flood-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.flood-grid article{min-width:0;padding:16px;border:1px solid var(--line,#263b49);border-radius:14px;background:rgba(17,39,53,.65)}
+.flood-grid strong{display:block;font-size:1.55rem;margin:6px 0;overflow-wrap:anywhere}
+.flood-grid small{display:block;color:var(--muted,#a8b8c7);line-height:1.4}
+#floodMap{height:clamp(300px,50vh,520px);border-radius:12px;background:#172b37;isolation:isolate}
+.flood-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.flood-links a{display:block;padding:12px;border:1px solid var(--line,#263b49);border-radius:10px}
+.flood-links a small{display:block;color:var(--muted,#a8b8c7);margin-top:5px}
+.flood-note{line-height:1.55;color:var(--muted,#a8b8c7)}
+@media(max-width:720px){.flood-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.flood-links{grid-template-columns:1fr}.flood-grid article{padding:10px}.flood-grid strong{font-size:1.2rem}}
+</style>
+</head>
+<body><div class="shell">
+  <header class="topbar">
+    <a class="brand" href="index.html" aria-label="Parknacross Weather home">
+      <img class="brand-mark" src="favicon.svg?v=20261118-coastal-icons" alt="">
+      <div>
+        <div class="brand-title">PARKNACROSS WEATHER</div>
+        <p>52.6°N · 6.3°W · North Wexford Coast · Ireland</p>
+      </div>
+    </a>
+    <nav class="nav" aria-label="Main navigation"><a href="index.html">Dashboard</a><a href="summary.html">Summary</a><a href="radar.html">Radar</a><a href="graphs.html">Graphs</a><a href="rain.html">Rain</a><a href="history.html">History</a><div class="nav-more"><button class="nav-more-button nav-more-active" type="button" aria-expanded="false" aria-haspopup="menu">More <span aria-hidden="true">▾</span></button><div class="nav-more-menu" role="menu" hidden><a role="menuitem" href="climate.html">Climate</a><a role="menuitem" href="station.html">Station</a><a role="menuitem" href="coast.html">Sea &amp; swim</a><a role="menuitem" href="sky.html">Today’s sky</a><a role="menuitem" href="records.html">Records</a><a role="menuitem" href="monthly.html">Monthly report</a><a role="menuitem" href="annual.html">Annual report</a><a role="menuitem" href="downloads.html">Downloads</a><a role="menuitem" href="status.html">System status</a><a role="menuitem" href="install.html">Install help</a><a role="menuitem" href="privacy.html">Privacy</a></div></div></nav>
+  </header><main>
+<section class="hero"><h1>Local Flood Mapping</h1><p>North Wexford · Courtown, Riverchapel, Ardamine, Poulshone and Cahore</p></section>
+<section class="page-section" aria-labelledby="floodObsHeading">
+<h2 id="floodObsHeading">Local conditions</h2>
+<div class="flood-grid">
+<article><span>Rainfall intensity</span><strong id="floodRate">Checking…</strong><small id="floodRateNote">Dedicated rain gauge</small></article>
+<article><span>Rainfall today</span><strong id="floodToday">Checking…</strong><small id="floodTodayNote">Since midnight, Irish time</small></article>
+<article><span>7-day rainfall</span><strong id="floodSeven">Checking…</strong><small id="floodSevenNote">Station archive</small></article>
+<article><span>Cahore Pier water level</span><strong id="cahoreWaterLevel">Checking…</strong><small id="cahoreWaterTrend"></small><small id="cahoreWaterUpdated">OPW · local gauge zero</small></article>
+</div>
+<p class="flood-note">These are local observations, not flood predictions. Cahore heights are measured above its own gauge zero; they are not flood thresholds. <a href="rain.html">Rain Centre</a> · <a href="coast.html">Sea &amp; swim (tides and marine conditions)</a></p>
+<div class="back-links"><a href="https://www.met.ie/warnings" target="_blank" rel="noopener noreferrer">Official Met Éireann warnings ↗</a><a href="https://waterlevel.ie/" target="_blank" rel="noopener noreferrer">OPW water levels ↗</a></div>
+</section>
+<section class="page-section" aria-labelledby="floodMapHeading"><article class="info-card">
+<h2 id="floodMapHeading">Explore the local area</h2>
+<p class="flood-note">Location reference map only — no flood hazard layer is displayed here. Use the official maps below to inspect modelled flood extents.</p>
+<div id="floodMap" aria-label="Interactive location map of the North Wexford coast"></div>
+<p id="floodMapStatus" class="flood-note" role="status">Loading location map…</p>
+<h3>Official flood and terrain mapping</h3>
+<div class="flood-links">
+<a href="https://www.floodinfo.ie/map/floodmaps/" target="_blank" rel="noopener noreferrer">River, coastal and historical flooding ↗<small>OPW Flood Maps · select layers and search your locality</small></a>
+<a href="https://www.floodinfo.ie/map/coastal_map/" target="_blank" rel="noopener noreferrer">Coastal flood mapping ↗<small>OPW · modelled coastal extents</small></a>
+<a href="https://www.gsi.ie/data-and-maps/" target="_blank" rel="noopener noreferrer">Terrain and elevation data ↗<small>Geological Survey Ireland</small></a>
+<a href="https://gis.epa.ie/" target="_blank" rel="noopener noreferrer">Rivers and catchments ↗<small>EPA Geoportal</small></a>
+</div>
+<p class="flood-note">Official mapped extents describe modelled scenarios, not current flooding. Unmapped land is not necessarily safe. OPW flood mapping is linked, not reproduced, so visitors can review its terms and conditions directly.</p>
+</article></section>
+<section class="page-section"><article class="info-card"><h2>About local flood susceptibility</h2><p class="flood-note">Low-lying terrain, drainage, sustained rainfall and extreme coastal water levels can influence flooding. No local susceptibility model has yet been validated. Do not use this page for property-level risk assessment, emergency decisions or travel safety.</p><details><summary>Data sources and limitations</summary><p class="flood-note">Rainfall: Parknacross Weather, dedicated rain gauge and station archive. Water levels: provisional OPW observations, <a id="cahoreWaterSource" href="https://waterlevel.ie/0000011061/" target="_blank" rel="noopener noreferrer">Cahore Pier</a>. Contains Irish Public Sector Information licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, provided by the Office of Public Works. <a href="https://waterlevel.ie/disclaimer/" target="_blank" rel="noopener noreferrer">OPW disclaimer</a>. Basemap: OpenStreetMap contributors.</p></details></article></section>
+</main>  <footer>
+    <span>© <span id="year"></span> Parknacross Weather</span>
+    <span>Hyperlocal weather observations · Ardamine, Co. Wexford, Ireland</span>
+  <nav class="footer-links" aria-label="Parknacross Weather links"><a href="mailto:info@parknacrossweather.ie" aria-label="Email Parknacross Weather">Email</a><span aria-hidden="true">·</span><a href="https://www.facebook.com/1361994206992789" target="_blank" rel="noopener noreferrer" aria-label="Parknacross Weather on Facebook">Facebook</a><span aria-hidden="true">·</span><a href="https://x.com/ParknacrossWx" target="_blank" rel="noopener noreferrer" aria-label="Parknacross Weather on X, @ParknacrossWx">X</a><span aria-hidden="true">·</span><a href="install.html">Install help</a><span aria-hidden="true">·</span><a href="privacy.html">Privacy</a></nav></footer>
+
+</div>
+<script src="site-config.js?v=20261010-v38-4-188"></script>
+<script src="data-corrections.js?v=20260924-v38-4-97"></script>
+<script src="cahore-waterlevel.js?v=20261113-cahore-level"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="navigation.js?v=20261121-coastal-ui-v1"></script>
+<script src="offline.js?v=20261010-v38-4-190"></script>
+<script src="pwa-update.js?v=20261008-v38-4-170"></script>
+<script>
+(() => {
+"use strict";
+const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
+const numeric=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v))&&Number(v)>=0;
+const day=t=>new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Dublin",year:"numeric",month:"2-digit",day:"2-digit"}).format(t);
+const stamp=c=>c.received_at?Date.parse(c.received_at):numeric(c.epoch)?Number(c.epoch)*1000:NaN;
+const localTime=t=>new Date(t).toLocaleString("en-IE",{timeZone:"Europe/Dublin",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+async function get(path){
+ const api=window.PARKNACROSS_CONFIG?.apiBase;if(!api)throw Error("API unavailable");
+ const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),12000);
+ try{const response=await fetch(api+path,{cache:"no-store",signal:controller.signal});if(!response.ok)throw Error("Unavailable");const data=await response.json();if(data?.error)throw Error("Unavailable");return data;}finally{clearTimeout(timeout);}
+}
+let loading=false;
+async function load(){
+ if(loading)return;loading=true;
+ try{
+ const [current,summary]=await Promise.allSettled([get("/current"),get("/rain-summary")]);
+ const c=current.status==="fulfilled"?current.value:{};const t=stamp(c),age=Date.now()-t;
+ const fresh=Number.isFinite(t)&&age>=-90000&&age<=180000;
+ set("floodRate",fresh&&numeric(c.rain_rate_mm_h)?Number(c.rain_rate_mm_h).toFixed(1)+" mm/h":"Unavailable");
+ set("floodRateNote",fresh?"Gauge reading · "+localTime(t):"Fresh observation unavailable");
+ const sameDay=Number.isFinite(t)&&day(new Date(t))===day(new Date())&&age>=-90000;
+ const correction=Number(window.PARKNACROSS_DATA_CORRECTIONS?.dailyRainMm?.[day(new Date())]||0);
+ set("floodToday",sameDay&&numeric(c.rain_daily_mm)?Math.max(0,Number(c.rain_daily_mm)-correction).toFixed(1)+" mm":"Unavailable");
+ set("floodTodayNote",sameDay?"As of "+localTime(t)+(fresh?"":" · delayed"):"Current calendar-day reading unavailable");
+ const a=summary.status==="fulfilled"?summary.value:{};
+ set("floodSeven",numeric(a.last_7_days_mm)?Number(a.last_7_days_mm).toFixed(1)+" mm":"Unavailable");
+ set("floodSevenNote",numeric(a.last_7_days_mm)?a.last_7_days_complete===true?"7 calendar days · includes today":a.last_7_days_complete===false?"Partial archive · missing days":"Archive total · coverage unverified":"Archive unavailable");
+ }finally{loading=false;}
+}
+document.addEventListener("DOMContentLoaded",()=>{
+ set("year",new Date().getFullYear());load();
+ const refresh=window.ParknacrossRefresh?.every||setInterval;refresh(load,300000);
+ try{
+ if(!window.L)throw Error("Map unavailable");
+ const map=L.map("floodMap",{scrollWheelZoom:false}).setView([52.62,-6.27],11);
+ let loaded=false;
+ const tiles=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});
+ tiles.on("tileload",()=>{loaded=true;set("floodMapStatus","Location map · OpenStreetMap");});
+ tiles.on("tileerror",()=>{if(!loaded)set("floodMapStatus","Map tiles unavailable. Use the official map links below.");});
+ tiles.addTo(map);
+ setTimeout(()=>{if(!loaded)set("floodMapStatus","Map tiles not yet available. Official map links remain accessible.");},12000);
+ }catch(e){set("floodMapStatus","Location map unavailable. Use the official map links below.");}
+});
+})();
+</script>
+</body></html>
