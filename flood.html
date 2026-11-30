@@ -82,7 +82,7 @@
 <h2 id="floodMapHeading">Interactive GIS map</h2>
 <p class="flood-note">Choose map layers to explore terrain, rivers and past flooding. Reference layers are not flood predictions.</p>
 <fieldset class="flood-controls"><legend>Map layers</legend><label>Basemap <select id="floodBase"><option value="street">Street map</option><option value="terrain">Topographic (contours)</option></select></label><label><input id="floodRivers" type="checkbox"> River flow network</label><label><input id="floodCatchments" type="checkbox"> WFD catchments</label><label><input id="floodLidar" type="checkbox"> Coastal LiDAR hillshade (2 m)</label><label><input id="floodHistory" type="checkbox"> Reported flood localities</label><button id="floodReset" type="button">Reset local view</button></fieldset>
-<p id="terrainPublishedStatus" class="flood-note" role="status">Checking published terrain dataset…</p>
+<p id="terrainPublishedStatus" class="flood-note" role="status">Checking published terrain dataset…</p><p id="terrainPublishedAttribution" class="flood-note"></p>
 <div id="floodMap" aria-label="Interactive location map of the North Wexford coast"></div>
 <p id="floodMapStatus" class="flood-note" role="status">Loading location map…</p>
 <p id="floodLayerStatus" class="flood-note" role="status">Optional layers are off.</p><div id="floodLegends" class="flood-note"></div>
@@ -125,7 +125,7 @@
 <script src="pwa-update.js?v=20261008-v38-4-170"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.15.0/dist/proj4.js"></script>
 <script src="flood-terrain-core.js?v=20261130-terrain"></script>
-<script src="flood-terrain-tools.js?v=20261130-flood-terrain-ui"></script>
+<script src="flood-terrain-tools.js?v=20261130-reviewed-terrain"></script>
 <script src="flood-context.js?v=20261130-flood-terrain-ui"></script>
 <script>
 (() => {
