@@ -131,7 +131,7 @@
     if (!floodLink) {
       floodLink = document.createElement("a");
       floodLink.href = "flood.html";
-      floodLink.textContent = "Local Flood Mapping";
+      floodLink.textContent = "Flood & Terrain";
       floodLink.setAttribute("role", "menuitem");
       menu.appendChild(floodLink);
     }
