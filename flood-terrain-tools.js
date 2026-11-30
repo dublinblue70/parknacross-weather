@@ -12,7 +12,8 @@ function toLL(x,y){const [lon,lat]=window.proj4(ITM,"EPSG:4326",[x,y]);return L.
 function clearProfile(){first=null;if(profileLine)profileLine.remove();profileLine=null;$("terrainProfileChart").replaceChildren();set("terrainProfileNote","Choose profile mode and click two map points.");}
 function clear(){
  grid=null;analysis=null;loaded=false;if(overlay)overlay.remove();overlay=null;clearProfile();
- for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear"])$(id).disabled=true;
+ for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear","terrainVisible"])$(id).disabled=true;
+ $("terrainVisible").checked=false;
  set("terrainLegend","No numerical terrain layer loaded.");set("terrainReadout","Load a DTM to inspect map values.");
 }
 async function tiff(file){
@@ -31,7 +32,8 @@ function activate(g,a,description,{fit=false}={}){
  const bounds=L.latLngBounds(corners);
  if(!bounds.intersects(L.latLngBounds([52.35,-6.65],[52.95,-5.95])))throw Error("Raster does not intersect the North Wexford study area.");
  grid=g;analysis=a;grid.bounds=bounds;loaded=true;
- for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear"])$(id).disabled=false;
+ for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear","terrainVisible"])$(id).disabled=false;
+ $("terrainVisible").checked=true;
  $("terrainLayer").value="elevation";$("terrainMode").value="inspect";mode="inspect";
  set("terrainStatus",description);
  if(fit)map.fitBounds(bounds,{maxZoom:16});
@@ -101,19 +103,35 @@ const palettes={
  elevation:[[27,90,120],[93,163,120],[222,199,136],[129,92,69]],
  slope:[[223,239,214],[125,182,104],[229,170,59],[159,58,43]],
  depression:[[220,238,249],[96,167,210],[30,94,164],[62,29,116]],
- accumulation:[[227,240,229],[137,187,172],[45,128,175],[29,46,124]]
+ accumulation:[[227,240,229],[137,187,172],[45,128,175],[29,46,124]],
+ concurrence:[[217,222,226],[142,181,204],[79,140,183],[82,61,132]]
 };
+function terrainConcurrence(a,slopeMax,depthMin,areaMin){
+ const n=a.elevation.length,out=new Float64Array(n).fill(NaN);
+ for(let i=0;i<n;i++){
+ const values=[a.elevation[i],a.slope[i],a.depression[i],a.accumulation[i]];
+ if(!values.every(Number.isFinite))continue;
+ out[i]=Number(values[1]<=slopeMax)+Number(values[2]>=depthMin)+Number(values[3]>=areaMin);
+ }
+ return out;
+}
+function sampleAt(ll){
+ if(!loaded)return null;
+ const p=toXY(ll);return Object.fromEntries(["elevation","slope","depression","accumulation"].map(k=>[k,core.sample(grid,p[0],p[1],analysis[k])]));
+}
 function draw(){
  if(!loaded)return;
- if(overlay)overlay.remove();
- const key=$("terrainLayer").value,a=analysis[key],g=grid;if(!a)return;
+ if(overlay)overlay.remove();overlay=null;
+ if(!$("terrainVisible").checked){set("terrainLegend","Numerical overlay hidden; point readings remain available.");return;}
+ const key=$("terrainLayer").value,g=grid;
+ const a=key==="concurrence"?terrainConcurrence(analysis,Number($("terrainSlopeMax").value),Number($("terrainDepthMin").value),Number($("terrainAreaMin").value)):analysis[key];if(!a)return;
  let min=Infinity,max=-Infinity;
  for(const v of a)if(Number.isFinite(v)){min=Math.min(min,v);max=Math.max(max,v);}
  if(!Number.isFinite(min)){set("terrainLegend","No valid cells for selected layer.");return;}
  const canvas=document.createElement("canvas"),w=Math.min(g.w,512),h=Math.min(g.h,512);canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext("2d"),im=ctx.createImageData(w,h);
  const nw=map.options.crs.project(g.bounds.getNorthWest()),se=map.options.crs.project(g.bounds.getSouthEast());
- const norm=v=>key==="accumulation"?Math.log1p(Math.max(0,v-min))/Math.log1p(Math.max(1,max-min)):(v-min)/(max-min||1);
+ const norm=v=>key==="concurrence"?v/3:key==="accumulation"?Math.log1p(Math.max(0,v-min))/Math.log1p(Math.max(1,max-min)):(v-min)/(max-min||1);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
  const ll=map.options.crs.unproject(L.point(nw.x+(se.x-nw.x)*(x+.5)/w,nw.y+(se.y-nw.y)*(y+.5)/h)),p=toXY(ll),v=core.sample(g,p[0],p[1],a);
  if(!Number.isFinite(v))continue;
@@ -122,8 +140,8 @@ function draw(){
  }
  ctx.putImageData(im,0,0);
  overlay=L.imageOverlay(canvas.toDataURL(),g.bounds,{opacity:Number($("terrainOpacity").value)/100,interactive:false,zIndex:6}).addTo(map);
- const units=key==="slope"?"°":key==="accumulation"?" m²":" m";
- set("terrainLegend",fmt(min)+units+" to "+fmt(max)+units+(key==="accumulation"?" · logarithmic colour scale; contributing area inside the loaded grid only":key==="depression"?" · filled minus original terrain; not flood depth":" · linear colour scale")+". Transparent cells are missing data.");
+ const units=key==="slope"?"°":key==="accumulation"?" m²":key==="concurrence"?" criteria":" m";
+ set("terrainLegend",key==="concurrence"?"0–3 selected terrain indicators met · not risk categories; transparent = missing input. Thresholds are adjustable research choices, not validated flood thresholds.":fmt(min)+units+" to "+fmt(max)+units+(key==="accumulation"?" · logarithmic colour scale; contributing area inside the loaded grid only":key==="depression"?" · filled minus original terrain; not flood depth":" · linear colour scale")+". Transparent cells are missing data.");
  $("terrainRamp").style.background="linear-gradient(90deg,"+palettes[key].map(c=>"rgb("+c.join(",")+")").join(",")+")";
 }
 function profile(a,b){
@@ -165,6 +183,8 @@ function attach(m){
  $("terrainLoad").addEventListener("click",load);
  $("terrainClear").addEventListener("click",()=>{request++;clear();$("terrainLoad").disabled=false;$("terrainFile").value="";$("terrainPublishedLoad").disabled=false;set("terrainStatus","No terrain data loaded.");set("terrainPublishedStatus","Terrain cleared. Reload the published dataset if available.");});
  $("terrainLayer").addEventListener("change",draw);
+ $("terrainVisible").addEventListener("change",draw);
+ for(const id of ["terrainSlopeMax","terrainDepthMin","terrainAreaMin"])$(id).addEventListener("change",()=>{if($("terrainLayer").value==="concurrence")draw();});
  $("terrainOpacity").addEventListener("input",()=>overlay?.setOpacity(Number($("terrainOpacity").value)/100));
  $("terrainMode").addEventListener("change",()=>{mode=$("terrainMode").value;clearProfile();});
  map.on("click",e=>{if(!loaded)return;const p=toXY(e.latlng);
@@ -173,5 +193,5 @@ function attach(m){
  set("terrainReadout",vals.every(v=>!Number.isFinite(v))?"No numerical terrain coverage at this point.":"Elevation "+fmt(vals[0])+" m · slope "+fmt(vals[1])+"° · terrain depression "+fmt(vals[2])+" m · in-grid contributing area "+fmt(vals[3],0)+" m².");
  });
 }
-window.ParknacrossTerrain={attach};
+window.ParknacrossTerrain={attach,sampleAt,terrainConcurrence};
 })();
