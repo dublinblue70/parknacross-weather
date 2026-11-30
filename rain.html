@@ -108,30 +108,6 @@
         <details class="page-section rain-details rain-more-statistics" id="rainMoreStatistics">
           <summary>More rainfall statistics &amp; dry spells</summary>
           <div class="rain-detail-content">
-            <section class="rain-optional-section" aria-label="Rain event statistics">
-              <h3>Rain events · last 30 days</h3>
-              <p class="info-note">A new event begins after at least 90 minutes without measurable rain. An event may remain open during a pause in rainfall.</p><div class="rain-event-summary">
-            <article class="climate-card">
-              <span>Events</span><strong id="rainEventCount">--</strong
-              ><small>Last 30 days</small>
-            </article>
-            <article class="climate-card">
-              <span>Largest event</span><strong id="largestRainEvent">--</strong
-              ><small id="largestRainEventDate">--</small>
-            </article>
-            <article class="climate-card">
-              <span>Peak event rate</span
-              ><strong id="peakRainEventRate">--</strong
-              ><small id="peakRainEventDate">--</small>
-            </article>
-            <article class="climate-card">
-              <span>Longest dry interval</span
-              ><strong id="longestDryInterval">--</strong
-              ><small>Based only on periods with station data</small>
-            </article>
-          </div>
-          
-            </section>
             <section class="rain-optional-section" aria-label="Monthly, annual and dry-spell statistics">
               <h3>Rain totals &amp; dry spells</h3>
               
@@ -153,8 +129,16 @@
               ><small id="dryDaysNote">0.0 mm calendar days · includes today so far</small>
             </article>
             <article class="climate-card">
+              <span>Longest dry interval · 30 days</span><strong id="longestDryInterval">--</strong>
+              ><small>Based only on periods with station data</small>
+            </article>
+            <article class="climate-card">
               <span>Wettest day</span><strong id="rainWettest">--</strong
               ><small id="rainWettestDate">--</small>
+            </article>
+            <article class="climate-card">
+              <span>Peak rain rate · 30 days</span><strong id="peakRainEventRate">--</strong>
+              ><small id="peakRainEventDate">--</small>
             </article>
             <article class="climate-card">
               <span>Current rain event</span
@@ -206,7 +190,7 @@
     <script src="site-config.js?v=20261010-v38-4-188"></script>
     <script src="data-corrections.js?v=20260924-v38-4-97"></script>
     <script src="rain-intensity.js?v=20261116-rain-rate-bands"></script>
-    <script src="rain-status.js?v=20261116-fresh-rain-evidence-v2"></script><script src="rain.js?v=20261116-possible-rain-wording"></script>
+    <script src="rain-status.js?v=20261116-fresh-rain-evidence-v2"></script><script src="rain.js?v=20261130-simplified-rain-statistics"></script>
     
     <!-- Cloudflare Web Analytics -->
     <script
