@@ -1,0 +1,19 @@
+{
+  "approved": false,
+  "review_date": "",
+  "review_notes": "",
+  "water_and_nodata_reviewed": false,
+  "bare_earth_verified": false,
+  "vertical_datum": "",
+  "sources": [
+    {
+      "path": "relative/path/to/extracted-numeric-dtm.tif",
+      "url": "",
+      "sha256": "",
+      "capture_date": "",
+      "licence": "",
+      "vertical_datum": "",
+      "kind": "bare-earth DTM"
+    }
+  ]
+}
