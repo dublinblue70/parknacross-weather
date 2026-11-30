@@ -64,7 +64,7 @@ async function loadPublished(){
  if(!response.ok)throw Error("Published dataset catalogue unavailable");
  const m=await response.json();
  if(token!==request)return;
- if(m.status!=="ready"){set("terrainPublishedStatus","No reviewed numerical terrain dataset has been published yet. The reference map and manual import remain available.");return;}
+ if(m.status!=="ready"){set("terrainPublishedStatus","Numerical terrain data not yet published. Reference layers remain available.");return;}
  if(m.version!==1||m.crs!=="EPSG:2157"||m.kind!=="bare-earth DTM"||m.units!=="m"||m.encoding!=="float32-le"||typeof m.vertical_datum!=="string"||!m.vertical_datum.trim()||!Array.isArray(m.sources)||!m.sources.length||m.review?.approved!==true||typeof m.review?.date!=="string"||typeof m.review?.notes!=="string"||!m.review.notes.trim())throw Error("Invalid or unreviewed dataset metadata");
  const g={w:m.width,h:m.height,x:m.x,y:m.y,dx:m.dx,dy:m.dy};
  const n=g.w*g.h;
@@ -91,7 +91,7 @@ async function loadPublished(){
  }
  clear();activate(g,a,"Published DTM · "+g.dx+" × "+g.dy+" m grid · "+m.vertical_datum+" · reviewed "+m.review.date+" · experimental derived layers");
  set("terrainPublishedStatus","North Wexford coastal pilot terrain loaded · "+(100*count/n).toFixed(1)+"% of grid has data (including land and sea in the denominator). Source: Geological Survey Ireland / OPW. Derived layers are experimental, not flood-risk predictions.");
- const d=$("terrainPublishedDetails");if(d)d.open=true;
+ // Public terrain is loaded automatically, but research controls remain collapsed.
  }catch(e){if(token===request)set("terrainPublishedStatus",(e.message||"Published terrain unavailable")+". Manual import remains available.");}
  finally{clearTimeout(timer);if(button)button.disabled=false;}
 }
