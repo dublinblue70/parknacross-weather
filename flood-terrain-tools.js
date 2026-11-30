@@ -26,6 +26,17 @@ async function tiff(file){
  const z=Float64Array.from(a,n=>Number.isFinite(n)&&n>=-100&&n<=1500&&(nodata===null||n!==nodata)?n:NaN);
  return core.validate({w,h,x,y,dx,dy:-ry,z});
 }
+function activate(g,a,description,{fit=false}={}){
+ const corners=[[g.x,g.y],[g.x+g.w*g.dx,g.y],[g.x,g.y-g.h*g.dy],[g.x+g.w*g.dx,g.y-g.h*g.dy]].map(p=>toLL(...p));
+ const bounds=L.latLngBounds(corners);
+ if(!bounds.intersects(L.latLngBounds([52.35,-6.65],[52.95,-5.95])))throw Error("Raster does not intersect the North Wexford study area.");
+ grid=g;analysis=a;grid.bounds=bounds;loaded=true;
+ for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear"])$(id).disabled=false;
+ $("terrainLayer").value="elevation";$("terrainMode").value="inspect";mode="inspect";
+ set("terrainStatus",description);
+ if(fit)map.fitBounds(bounds,{maxZoom:16});
+ draw();
+}
 async function load(){
  const file=$("terrainFile").files[0];if(!file)return;
  if(!$("terrainConfirm").checked){set("terrainStatus","Confirm the file is a bare-earth DTM in EPSG:2157, metre heights, not hillshade or DSM.");return;}
@@ -36,17 +47,50 @@ async function load(){
  try{
  const g=/\.asc$/i.test(file.name)?core.ascii(await file.text()):await tiff(file);
  if(token!==request)return;
- const corners=[[g.x,g.y],[g.x+g.w*g.dx,g.y],[g.x,g.y-g.h*g.dy],[g.x+g.w*g.dx,g.y-g.h*g.dy]].map(p=>toLL(...p));
- const bounds=L.latLngBounds(corners);
- if(!bounds.intersects(L.latLngBounds([52.35,-6.65],[52.95,-5.95])))throw Error("Raster does not intersect the North Wexford study area.");
- const a=core.analyze(g);grid=g;analysis=a;grid.bounds=bounds;loaded=true;
- for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear"])$(id).disabled=false;
- $("terrainLayer").value="elevation";$("terrainMode").value="inspect";mode="inspect";
  const datum=$("terrainDatum").value.trim()||"vertical datum not supplied";
- set("terrainStatus",file.name+" · "+g.w+" × "+g.h+" cells · "+g.dx.toFixed(2)+" × "+g.dy.toFixed(2)+" m · "+datum+" · user-supplied, not independently verified.");
- map.fitBounds(bounds,{maxZoom:16});draw();
+ activate(g,core.analyze(g),file.name+" · "+g.w+" × "+g.h+" cells · "+g.dx.toFixed(2)+" × "+g.dy.toFixed(2)+" m · "+datum+" · user-supplied, not independently verified.",{fit:true});
  }catch(e){if(token===request){clear();set("terrainStatus",e.message||"Unable to read terrain file.");}}
  finally{if(token===request)$("terrainLoad").disabled=false;}
+}
+async function loadPublished(){
+ const token=++request;
+ if(!map||!window.proj4||!core){set("terrainPublishedStatus","Terrain map or projection library unavailable.");return;}
+ const button=$("terrainPublishedLoad");if(button)button.disabled=true;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+ set("terrainPublishedStatus","Checking for a prepared North Wexford terrain dataset…");
+ try{
+ const response=await fetch("terrain/manifest.json",{cache:"no-cache",signal:controller.signal});
+ if(!response.ok)throw Error("Published dataset catalogue unavailable");
+ const m=await response.json();
+ if(token!==request)return;
+ if(m.status!=="ready"){set("terrainPublishedStatus","No reviewed numerical terrain dataset has been published yet. The reference map and manual import remain available.");return;}
+ if(m.version!==1||m.crs!=="EPSG:2157"||m.kind!=="bare-earth DTM"||m.units!=="m"||m.encoding!=="float32-le"||typeof m.vertical_datum!=="string"||!m.vertical_datum.trim()||!Array.isArray(m.sources)||!m.sources.length||m.review?.approved!==true||typeof m.review?.date!=="string"||typeof m.review?.notes!=="string"||!m.review.notes.trim())throw Error("Invalid or unreviewed dataset metadata");
+ const g={w:m.width,h:m.height,x:m.x,y:m.y,dx:m.dx,dy:m.dy};
+ const n=g.w*g.h;
+ if(!Number.isInteger(g.w)||!Number.isInteger(g.h)||g.w<3||g.h<3||g.w>1024||g.h>1024||n>262144)throw Error("Published grid exceeds display limit");
+ const a={};
+ for(const k of ["elevation","slope","depression","accumulation"]){
+ const p=m.layers?.[k];
+ if(!p||!/^terrain-[a-f0-9]{16}-(elevation|slope|depression|accumulation)\.f32$/.test(p.file)||!p.file.endsWith("-"+k+".f32")||! /^[a-f0-9]{64}$/.test(p.sha256))throw Error("Invalid layer metadata");
+ const r=await fetch("terrain/"+p.file,{cache:"force-cache",signal:controller.signal});if(!r.ok)throw Error("Published "+k+" layer unavailable");
+ const buf=await r.arrayBuffer();if(buf.byteLength!==n*4)throw Error("Unexpected "+k+" layer size");
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf)),v=>v.toString(16).padStart(2,"0")).join("");
+ if(hash!==p.sha256)throw Error("Terrain layer integrity check failed");
+ const view=new DataView(buf),values=new Float64Array(n);
+ for(let i=0;i<n;i++){const value=view.getFloat32(i*4,true);values[i]=Number.isFinite(value)?value:NaN;}
+ a[k]=values;
+ }
+ if(token!==request)return;
+ g.z=a.elevation;core.validate(g);
+ for(let i=0;i<n;i++){
+ const valid=Number.isFinite(g.z[i]);
+ if((valid&&(g.z[i]<-100||g.z[i]>1500||!Number.isFinite(a.depression[i])||a.depression[i]<0||!Number.isFinite(a.accumulation[i])||a.accumulation[i]<g.dx*g.dy*.999))||(!valid&&["slope","depression","accumulation"].some(k=>Number.isFinite(a[k][i])))||(Number.isFinite(a.slope[i])&&(a.slope[i]<0||a.slope[i]>90)))throw Error("Invalid published layer values or NoData masks");
+ }
+ clear();activate(g,a,"Published DTM · "+g.dx+" × "+g.dy+" m grid · "+m.vertical_datum+" · reviewed "+m.review.date+" · experimental derived layers");
+ set("terrainPublishedStatus","North Wexford numerical terrain loaded. Source: Geological Survey Ireland / OPW. Derived layers are experimental, not flood-risk predictions.");
+ const d=$("terrainPublishedDetails");if(d)d.open=true;
+ }catch(e){if(token===request)set("terrainPublishedStatus",(e.message||"Published terrain unavailable")+". Manual import remains available.");}
+ finally{clearTimeout(timer);if(button)button.disabled=false;}
 }
 const palettes={
  elevation:[[27,90,120],[93,163,120],[222,199,136],[129,92,69]],
@@ -111,6 +155,8 @@ async function findCoverage(){
 function attach(m){
  if(map)return;map=m;
  $("terrainCoverage").addEventListener("click",findCoverage);
+ $("terrainPublishedLoad").addEventListener("click",loadPublished);
+ loadPublished();
  $("terrainLoad").addEventListener("click",load);
  $("terrainClear").addEventListener("click",()=>{request++;clear();$("terrainLoad").disabled=false;$("terrainFile").value="";set("terrainStatus","No terrain data loaded.");});
  $("terrainLayer").addEventListener("change",draw);
