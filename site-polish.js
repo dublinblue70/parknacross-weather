@@ -77,7 +77,6 @@
       const custom = document.getElementById("customRangeLimit");
       if (custom) {
         custom.classList.add("site-download-note");
-        custom.append(" At five-minute intervals, a complete 365-day year contains about 105,120 observations; the actual export may have fewer rows. Use Preview to see the saved count and coverage.");
       }
     }
     if (page === "coast.html") {
