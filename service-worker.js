@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-265-20261130-reviewed-terrain";
+const CACHE_NAME = "parknacross-v38-4-265-20261130-env-research";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
@@ -59,6 +59,8 @@ const STATIC_ASSETS = [
   "./flood-context.js",
   "./flood-terrain-core.js",
   "./flood-terrain-tools.js",
+  "./flood-environment.js",
+  "./flood-field-events.js",
   "./flood-field-survey.csv",
   "./cahore-waterlevel.css",
   "./cahore-waterlevel.js",
