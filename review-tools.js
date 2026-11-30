@@ -56,6 +56,8 @@
    const canvas=chart.canvas;if(!canvas?.isConnected)return;
    const host=canvas.closest('.wind-rose-wrap,.chart-wrap,.chart-container')||canvas.parentElement;
    if(!host)return;
+   // A dedicated accessible table can replace the generic chart table.
+   if(canvas.hasAttribute('data-dedicated-chart-table'))return;
    let d=mounted.get(canvas);
    if(!d?.isConnected){
     const sibling=host.nextElementSibling;
