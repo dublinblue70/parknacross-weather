@@ -56,6 +56,9 @@
   }
 
   function refreshSaveStatus() {
+    const diagnostic = document.getElementById('alertsPersistenceDetails');
+    const storage = window.PWNotificationStorage?.diagnostics?.();
+    if (diagnostic && storage) diagnostic.textContent = settingsRestorePending ? 'Checking device backups…' : `Saved choice: ${storage.choice} · local record: ${storage.local?'present':'missing'} · IndexedDB: ${storage.indexedDB} · independent cache: ${storage.cache} · ${storage.restored?'recovered from backup':'no recovery needed'}${storage.savedAt?' · last saved '+new Date(storage.savedAt).toLocaleString('en-IE'):''}. Backup availability is not proof of push delivery.`;
     const overview = document.getElementById("alertsOverview");
     if (overview) {
       const selected = loadSettings();
