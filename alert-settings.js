@@ -60,7 +60,7 @@
     if (overview) {
       const selected = loadSettings();
       const count = [selected.rainStart, selected.gust, selected.frost, selected.heavyRain, selected.lightningKm > 0].filter(Boolean).length;
-      const state = settingsRestorePending ? "Restoring notification choices" : !selected.enabled ? "Off on this device" : canNotify() ? "Enabled on this device" : "Enabled choice saved; device permission needs checking";
+      const state = settingsRestorePending ? "Restoring notification choices" : !selected.enabled ? (selected.explicitlyDisabled ? "Off on this device" : "No saved enabled choice") : canNotify() ? "Enabled on this device" : "Enabled choice saved; device permission needs checking";
       overview.textContent = `${state} · ${count} alert type${count === 1 ? "" : "s"} selected.`;
     }
     const node = document.getElementById("alertsSaveStatus");
@@ -84,6 +84,7 @@
     const settings = { ...loadSettings(), ...changes };
     if (changes.enabled === true) settings.explicitlyDisabled = false;
     if (changes.enabled === false) settings.explicitlyDisabled = true;
+    // Only an actual enable/disable action may create a new consent revision.
     settingsStorageError = !writeJSON(SETTINGS_KEY, settings);
     unsavedSettings = settingsStorageError ? settings : null;
     refreshSaveStatus();
@@ -116,7 +117,7 @@
   function statusText(settings = loadSettings()) {
     if (!settings.enabled) {
       return canNotify()
-        ? "Alerts are off on this device · browser permission remains allowed"
+        ? (settings.explicitlyDisabled ? "Alerts are off on this device · browser permission remains allowed" : "Browser permission is allowed, but no saved enabled choice was found. Enable notifications to restore your choice.")
         : permissionText();
     }
     return canNotify()
