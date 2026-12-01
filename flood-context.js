@@ -94,6 +94,8 @@ function mapping(){
  const rivers=L.tileLayer.wms(epa,{layers:"EPA:WATER_RIVNETROUTES",format:"image/png",transparent:true,version:"1.1.1",attribution:attr,opacity:0.9,zIndex:4});
  const catchments=L.tileLayer.wms(epa,{layers:"EPA:WFD_Catchments",format:"image/png",transparent:true,version:"1.1.1",attribution:attr,opacity:0.45,zIndex:3});
  const layers=[{layer:rivers,control:$("floodRivers"),name:"River flow network",id:"EPA:WATER_RIVNETROUTES"},{layer:catchments,control:$("floodCatchments"),name:"WFD catchments",id:"EPA:WFD_Catchments"}];
+ const subcatchments=L.tileLayer.wms(epa,{layers:"EPA:WFD_SubCatchments",format:"image/png",transparent:true,version:"1.1.1",attribution:attr,opacity:.5,zIndex:3});
+ if($("floodSubcatchments"))layers.push({layer:subcatchments,control:$("floodSubcatchments"),name:"WFD subcatchments",id:"EPA:WFD_SubCatchments"});
  // Use the documented ArcGIS ImageServer export operation, not a guessed WMS layer name.
  const lidarService="https://gsi.geodata.gov.ie/imagehost/rest/services/Lidar/IE_GSI_LiDAR_DTM_HS_OPW_2m_IE26_ITM_MH_TIFF/ImageServer/exportImage";
  const Hillshade=L.TileLayer.extend({getTileUrl(coords){
@@ -154,7 +156,7 @@ function mapping(){
  try{window.ParknacrossField?.attach(map);}catch(e){set("fieldSaveStatus","Local survey tools unavailable.");}
  try{window.ParknacrossEnvironment?.attach(map);}catch(e){set("envCompareResult","Environmental reference tools unavailable.");}
  try{window.ParknacrossPrivateResearch?.attach(map);}catch(e){set("researchStatus","Private research tools unavailable.");}
- }catch(e){set("floodMapStatus","Map unavailable. Use the official map links below.");set("floodLayerStatus","Map layers unavailable.");for(const id of ["floodBase","floodRivers","floodCatchments","floodLidar","floodHistory","floodReset"])if($(id))$(id).disabled=true;}
+ }catch(e){set("floodMapStatus","Map unavailable. Use the official map links below.");set("floodLayerStatus","Map layers unavailable.");for(const id of ["floodBase","floodRivers","floodCatchments","floodSubcatchments","floodLidar","floodHistory","floodReset"])if($(id))$(id).disabled=true;}
 }
 // Read the documented OPW station-specific public CSV, on demand only.
 // A browser CORS failure is reported rather than silently substituting a gauge.
