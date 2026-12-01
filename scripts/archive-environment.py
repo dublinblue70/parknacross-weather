@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Once-daily public environmental observations; never store user survey data."""
 import csv
+import argparse
+import re
 import datetime as dt
 import json
 import math
@@ -10,6 +12,7 @@ from zoneinfo import ZoneInfo
 import concurrent.futures
 
 API = "https://parknacross-weather.dave-s-carter.workers.dev"
+ALT_API = "https://api.parknacrossweather.ie"
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "environment-archive"
 UTC = dt.timezone.utc
@@ -40,6 +43,24 @@ def read(url, is_json=True):
         print(f"Source unavailable: {url}: {type(e).__name__}")
         return None
 
+def daily_payload():
+    for base in (API, ALT_API):
+        d=read(base+"/daily?days=10")
+        if isinstance(d,dict) and isinstance(d.get("days"),list) and d["days"]:
+            return d,base
+    return None,None
+
+def opw_time(value):
+    raw=str(value or "").strip()
+    if not raw:return None
+    t=stamp(raw)
+    if t:return t
+    raw=re.sub(r"\s*(?:UTC|Z)$","",raw,flags=re.I).strip().replace("T"," ")
+    for fmt in ("%Y-%m-%d %H:%M:%S","%Y-%m-%d %H:%M","%d/%m/%Y %H:%M:%S","%d/%m/%Y %H:%M","%Y/%m/%d %H:%M:%S","%Y/%m/%d %H:%M"):
+        try:return dt.datetime.strptime(raw,fmt).replace(tzinfo=UTC)
+        except ValueError:pass
+    return None
+
 def gauge(d, now):
     if not isinstance(d,dict) or d.get("station_id")!=11061:
         return {"status":"unavailable"}
@@ -53,16 +74,26 @@ def boleany(text, now):
     rows=[]
     for row in csv.reader((text or "").splitlines()):
         if len(row)<2: continue
-        t=None
-        for fmt in ("%Y-%m-%d %H:%M:%S","%Y-%m-%d %H:%M","%d/%m/%Y %H:%M:%S","%d/%m/%Y %H:%M","%Y/%m/%d %H:%M:%S"):
-            try: t=dt.datetime.strptime(row[0].strip(),fmt).replace(tzinfo=UTC);break
-            except ValueError: pass
+        t=opw_time(row[0])
         try: v=number(float(row[1]),-10,30)
         except ValueError: continue
         if t and v is not None and -120<=(now-t).total_seconds()<=5400:rows.append((t,v))
     if not rows:return {"status":"unavailable","source":"OPW Boleany 11001"}
     t,v=max(rows)
     return {"status":"observed","observed_at":t.isoformat(),"water_level_m":v,"datum":"local staff gauge zero","source":"OPW Boleany 11001"}
+
+def boleany_geo(d, now):
+    if not isinstance(d,dict) or not isinstance(d.get("features"),list):return None
+    for f in d["features"]:
+        if not isinstance(f,dict):continue
+        p=f.get("properties") or {}
+        if str(p.get("station_ref","")).lstrip("0")!="11001" or str(p.get("sensor_ref","")).zfill(4)!="0001":continue
+        t=opw_time(p.get("datetime"))
+        try:v=number(float(p["value"]),-10,30)
+        except (ValueError,TypeError,KeyError):continue
+        if t and v is not None and -120<=(now-t).total_seconds()<=5400:
+            return {"status":"observed","observed_at":t.isoformat(),"water_level_m":v,"datum":"local staff gauge zero","source":"OPW Boleany 11001 latest GeoJSON"}
+    return None
 
 def warning(d, now):
     t=stamp(d.get("checked_at")) if isinstance(d,dict) else None
@@ -77,7 +108,7 @@ def warning(d, now):
     return {"status":"feed_observed","checked_at":t.isoformat(),"items":items,
             "scope":"Worker warning feed labelled Wexford; geographic applicability not independently verified"}
 
-def build_record(now, daily, rain, cahore, river, warnings):
+def build_record(now, daily, rain, cahore, river, warnings, daily_source=None):
     today=now.astimezone(DUBLIN).date()
     yesterday=today-dt.timedelta(days=1)
     days={}
@@ -98,26 +129,55 @@ def build_record(now, daily, rain, cahore, river, warnings):
         if total<10 and peak<10:continue
         events.append({"start_at":a.isoformat(),"end_at":b.isoformat(),"total_mm":total,"peak_rate_mm_h":peak,"duration_minutes":duration,"active":x.get("active") is True})
     return {"version":1,"sampled_at":now.isoformat(),"station_day":yesterday.isoformat(),
-            "daily_rain_mm":days.get(yesterday),"antecedent_7_completed_days_mm":sum(antecedent) if len(antecedent)==7 else None,
+            "daily_rain_mm":days.get(yesterday),"daily_status":"observed" if yesterday in days else "unavailable","daily_source":daily_source,"antecedent_7_completed_days_mm":sum(antecedent) if len(antecedent)==7 else None,
             "antecedent_days_with_data":len(antecedent),"rain_events_status":"available" if isinstance(rain,dict) and isinstance(rain.get("events"),list) else "unavailable",
             "rain_events":events[:20],"event_filter":"total >= 10 mm or peak rate >= 10 mm/h; research only; overlapping 2-day windows; not exhaustive",
             "cahore":gauge(cahore,now),"boleany":boleany(river,now),"warnings":warning(warnings,now),
             "limitations":"Once-daily snapshot. Gauge values have different timestamps and datums; not event peaks. Rainfall totals are provisional and gaps may exist. No verified flooding inferred."}
 
 def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--repair-rain",action="store_true",help="Fill missing recent historical rainfall only; never replace original gauge observations.")
+    args=parser.parse_args()
     now=dt.datetime.now(UTC)
     date=now.astimezone(DUBLIN).date().isoformat()
     dest=OUT/(date+".json")
+    if args.repair_rain:
+        daily,source=daily_payload()
+        if daily is None:
+            print("Historical daily feed unavailable; records unchanged.")
+            return
+        for path in sorted(OUT.glob("????-??-??.json"),reverse=True)[:3]:
+            old=json.loads(path.read_text())
+            if old.get("daily_rain_mm") is not None and old.get("antecedent_7_completed_days_mm") is not None:continue
+            t=stamp(old.get("sampled_at"))
+            if not t:continue
+            recovered=build_record(t,daily,None,None,None,None,source)
+            changed=False
+            for key in ("daily_rain_mm","antecedent_7_completed_days_mm"):
+                if old.get(key) is None and recovered.get(key) is not None:
+                    old[key]=recovered[key];changed=True
+            if changed:
+                old["daily_status"]="observed" if old.get("daily_rain_mm") is not None else "unavailable"
+                old["antecedent_days_with_data"]=max(old.get("antecedent_days_with_data",0),recovered["antecedent_days_with_data"])
+                old["rainfall_recovered_at"]=now.isoformat()
+                old["daily_source"]=source
+                path.write_text(json.dumps(old,indent=2,allow_nan=False)+"\n")
+        return
     if dest.exists():
         print("Today's record already exists; no repeated polling.")
         return
-    urls=[(API+"/daily?days=10",True),(API+"/rain-events?days=2",True),
+    urls=[(API+"/rain-events?days=2",True),
           (API+"/marine/cahore-water-level",True),
           ("https://waterlevel.ie/data/day/11001_0001.csv?"+str(int(now.timestamp())//900),False),
           (API+"/met/warnings",True)]
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         results=list(pool.map(lambda x:read(*x),urls))
-    record=build_record(now,*results)
+    daily,source=daily_payload()
+    record=build_record(now,daily,*results,daily_source=source)
+    if record["boleany"]["status"]!="observed":
+        fallback=read("https://waterlevel.ie/geojson/latest/?"+str(int(now.timestamp())//900))
+        record["boleany"]=boleany_geo(fallback,now) or record["boleany"]
     OUT.mkdir(exist_ok=True)
     dest.write_text(json.dumps(record,indent=2,allow_nan=False)+"\n",encoding="utf-8")
     index=sorted((p.name for p in OUT.glob("????-??-??.json")),reverse=True)
