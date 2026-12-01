@@ -22,15 +22,15 @@ async function check(id,path){
 async function refresh(){
  if(busy)return;busy=true;$("gisQualityRefresh").disabled=true;
  set("gisQualityStatus","Checking published metadata…");
- try{const a=await Promise.all([check("20","terrain/manifest.json"),check("5","terrain/manifest-5m.json")]);set("gisQualityStatus",a.filter(Boolean).length+"/2 ready manifests confirmed. Numerical raster retrieval and field validation are separate checks.");}
+ try{const a=await Promise.all([check("20","terrain/manifest.json"),check("5","terrain/manifest-5m.json"),check("North","terrain/manifest-courtown-north.json"),check("South","terrain/manifest-poulshone-south.json")]);set("gisQualityStatus",a.filter(Boolean).length+"/"+a.length+" ready manifests confirmed. Numerical raster retrieval and field validation are separate checks.");}
  finally{busy=false;$("gisQualityRefresh").disabled=false;}
 }
 window.addEventListener("parknacross:gis-retrieval",e=>{
  const d=e.detail||{};
- if(!["20","5","Soil","Perm"].includes(d.dataset))return;
- const id=d.dataset==="20"||d.dataset==="5"?"gisQuality"+d.dataset+"Retrieved":"gisQuality"+d.dataset;
+ if(!["20","5","North","South","Soil","Perm"].includes(d.dataset))return;
+ const id=["20","5","North","South"].includes(d.dataset)?"gisQuality"+d.dataset+"Retrieved":"gisQuality"+d.dataset;
  const el=$(id);if(!el)return;
- if(d.ok){el.dataset.verified="true";el.textContent=(d.dataset==="20"||d.dataset==="5"?"Four raster hashes and masks checked ":"Features received ")+now()+" · field validation pending";}
+ if(d.ok){el.dataset.verified="true";el.textContent=(["20","5","North","South"].includes(d.dataset)?"Four raster hashes and masks checked ":"Features received ")+now()+" · field validation pending";}
  else{el.textContent="Last attempt unsuccessful · "+now();}
 });
 document.addEventListener("DOMContentLoaded",()=>{$("gisQualityRefresh")?.addEventListener("click",refresh);});
