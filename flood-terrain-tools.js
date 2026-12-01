@@ -5,13 +5,15 @@ const $=id=>document.getElementById(id),set=(id,s)=>{if($(id))$(id).textContent=
 const core=window.ParknacrossTerrainCore;
 const ITM="+proj=tmerc +lat_0=53.5 +lon_0=-8 +k=0.99982 +x_0=600000 +y_0=750000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs";
 const coverage="https://gsi.geodata.gov.ie/server/rest/services/Lidar/IE_GSI_LiDAR_Coverage_OPW_IE26_ITM/FeatureServer/3/query";
-let map,grid,analysis,overlay,profileLine,first,mode="inspect",request=0,loaded=false;
+let map,grid,analysis,overlay,profileLine,first,mode="inspect",request=0,loaded=false,projection,publishedController,activePublishedChoice=null;
+const publishedStatus=s=>{set("terrainPublishedStatus",s);set("terrainPublishedFeedback",s);};
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):"No data";
-function toXY(ll){return window.proj4("EPSG:4326",ITM,[ll.lng,ll.lat]);}
-function toLL(x,y){const [lon,lat]=window.proj4(ITM,"EPSG:4326",[x,y]);return L.latLng(lat,lon);}
+function transformer(){return projection||(projection=window.proj4("EPSG:4326",ITM));}
+function toXY(ll){return transformer().forward([ll.lng,ll.lat]);}
+function toLL(x,y){const [lon,lat]=transformer().inverse([x,y]);return L.latLng(lat,lon);}
 function clearProfile(){first=null;if(profileLine)profileLine.remove();profileLine=null;$("terrainProfileChart").replaceChildren();set("terrainProfileNote","Choose profile mode and click two map points.");}
 function clear(){
- grid=null;analysis=null;loaded=false;if(overlay)overlay.remove();overlay=null;clearProfile();
+ grid=null;analysis=null;loaded=false;activePublishedChoice=null;if(overlay)overlay.remove();overlay=null;clearProfile();
  for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear","terrainVisible"])$(id).disabled=true;
  $("terrainVisible").checked=false;
  if($("terrainDownloadRaster"))$("terrainDownloadRaster").disabled=true;
@@ -46,7 +48,7 @@ async function load(){
  if(!$("terrainConfirm").checked){set("terrainStatus","Confirm the file is a bare-earth DTM in EPSG:2157, metre heights, not hillshade or DSM.");return;}
  if(!map||!window.proj4||!core){set("terrainStatus","Map or projection library unavailable. Try reloading.");return;}
  if(file.size>50000000){set("terrainStatus","File exceeds 50 MB. Crop the DTM in QGIS.");return;}
- const token=++request;clear();$("terrainLoad").disabled=true;$("terrainPublishedLoad").disabled=true;
+ const token=++request;publishedController?.abort();clear();$("terrainLoad").disabled=true;$("terrainPublishedLoad").disabled=true;
  set("terrainStatus","Reading numerical elevations and computing experimental layers…");
  try{
  const g=/\.asc$/i.test(file.name)?core.ascii(await file.text()):await tiff(file);
@@ -59,35 +61,46 @@ async function load(){
 async function loadPublished(){
  if($("terrainLoad").disabled)return;
  const token=++request;
- const previousStatus=$("terrainPublishedStatus")?.textContent||"";
- const previousChoice=$("terrainDataManifest")?.getAttribute("href")?.includes("manifest-5m")?"5m":"20m";
- if(!map||!window.proj4||!core){set("terrainPublishedStatus","Terrain map or projection library unavailable.");return;}
+ const detailed=$("terrainPublishedGrid")?.value==="5m",label=detailed?"5 m Parknacross":"20 m regional";
+ publishedController?.abort();
+ if(!map||!window.proj4||!core){publishedStatus("Terrain map or projection library unavailable. Reopen this page and try again.");return;}
  const button=$("terrainPublishedLoad");if(button)button.disabled=true;
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
- set("terrainPublishedStatus","Checking for a prepared North Wexford terrain dataset…");
+ const controller=new AbortController();publishedController=controller;
+ const timer=setTimeout(()=>controller.abort(),60000);
+ publishedStatus("Loading "+label+" terrain…");
  try{
- const detailed=$("terrainPublishedGrid")?.value==="5m";
- const response=await fetch(detailed?"terrain/manifest-5m.json":"terrain/manifest.json",{cache:"no-cache",signal:controller.signal});
+ const response=await fetch(detailed?"terrain/manifest-5m.json":"terrain/manifest.json",{cache:"no-store",signal:controller.signal});
  if(!response.ok)throw Error(detailed?"5 m detail package not yet installed":"Published dataset catalogue unavailable");
  const m=await response.json();
  if(token!==request)return;
- if(m.status!=="ready"){if(loaded){$("terrainPublishedGrid").value=previousChoice;set("terrainPublishedStatus",previousStatus);set("terrainStatus","Selected published dataset not ready; previous layer retained.");return;}set("terrainPublishedStatus","Numerical terrain data not yet published. Reference layers remain available.");set("terrainPublishedAttribution","");return;}
+ if(m.status!=="ready")throw Error("Selected numerical terrain dataset is not yet published");
  if(m.version!==1||m.crs!=="EPSG:2157"||m.kind!=="bare-earth DTM"||m.units!=="m"||m.encoding!=="float32-le"||typeof m.vertical_datum!=="string"||!m.vertical_datum.trim()||!Array.isArray(m.sources)||!m.sources.length||m.review?.approved!==true||typeof m.review?.date!=="string"||typeof m.review?.notes!=="string"||!m.review.notes.trim())throw Error("Invalid or unreviewed dataset metadata");
  const g={w:m.width,h:m.height,x:m.x,y:m.y,dx:m.dx,dy:m.dy};
  const n=g.w*g.h;
  if(!Number.isInteger(g.w)||!Number.isInteger(g.h)||g.w<3||g.h<3||g.w>1024||g.h>1024||n>262144)throw Error("Published grid exceeds display limit");
- const a={};
- for(const k of ["elevation","slope","depression","accumulation"]){
+ const a={};let completed=0;
+ const layerNames=["elevation","slope","depression","accumulation"];
+ await Promise.all(layerNames.map(async k=>{
  const p=m.layers?.[k];
  if(!p||!/^terrain-[a-f0-9]{16}-(elevation|slope|depression|accumulation)\.f32$/.test(p.file)||!p.file.endsWith("-"+k+".f32")||! /^[a-f0-9]{64}$/.test(p.sha256))throw Error("Invalid layer metadata");
- const r=await fetch("terrain/"+p.file,{cache:"force-cache",signal:controller.signal});if(!r.ok)throw Error("Published "+k+" layer unavailable");
- const buf=await r.arrayBuffer();if(buf.byteLength!==n*4)throw Error("Unexpected "+k+" layer size");
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf)),v=>v.toString(16).padStart(2,"0")).join("");
- if(hash!==p.sha256)throw Error("Terrain layer integrity check failed");
+ if(p.bytes!==n*4)throw Error("Unexpected "+k+" layer size in metadata");
+ if(!window.crypto?.subtle)throw Error("Secure browser context required for terrain integrity checks");
+ let buf;
+ for(const cache of ["force-cache","reload"]){
+  const r=await fetch("terrain/"+p.file,{cache,signal:controller.signal});
+  if(!r.ok){if(cache==="reload")throw Error("Published "+k+" layer unavailable (HTTP "+r.status+")");continue;}
+  const candidate=await r.arrayBuffer();
+  if(candidate.byteLength!==n*4){if(cache==="reload")throw Error("Unexpected "+k+" layer size");continue;}
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",candidate)),v=>v.toString(16).padStart(2,"0")).join("");
+  if(hash===p.sha256){buf=candidate;break;}
+  if(cache==="reload")throw Error(k+" terrain layer integrity check failed");
+ }
+ if(!buf)throw Error("Unable to read "+k+" terrain layer");
  const view=new DataView(buf),values=new Float64Array(n);
  for(let i=0;i<n;i++){const value=view.getFloat32(i*4,true);values[i]=Number.isFinite(value)?value:NaN;}
  a[k]=values;
- }
+ if(token===request)publishedStatus("Loading "+label+" terrain… "+(++completed)+"/4 layers verified");
+ }));
  if(token!==request)return;
  g.z=a.elevation;core.validate(g);
  const count=g.z.reduce((sum,v)=>sum+Number(Number.isFinite(v)),0);
@@ -96,17 +109,20 @@ async function loadPublished(){
  const valid=Number.isFinite(g.z[i]);
  if((valid&&(g.z[i]<-100||g.z[i]>1500||!Number.isFinite(a.depression[i])||a.depression[i]<0||!Number.isFinite(a.accumulation[i])||a.accumulation[i]<g.dx*g.dy*.999))||(!valid&&["slope","depression","accumulation"].some(k=>Number.isFinite(a[k][i])))||(Number.isFinite(a.slope[i])&&(a.slope[i]<0||a.slope[i]>90)))throw Error("Invalid published layer values or NoData masks");
  }
+ publishedStatus("Rendering "+label+" terrain…");
+ await new Promise(resolve=>setTimeout(resolve,0));if(token!==request)return;
  clear();activate(g,a,"Published DTM · "+g.dx+" × "+g.dy+" m grid · "+m.vertical_datum+" · reviewed "+m.review.date+" · experimental derived layers",{fit:detailed});
+ activePublishedChoice=detailed?"5m":"20m";
  $("terrainDataManifest").href=detailed?"terrain/manifest-5m.json":"terrain/manifest.json";
  $("terrainDataManifest").hidden=false;
  $("terrainDownloadRaster").disabled=false;
  const surveyDates=[...new Set(m.sources.map(source=>String(source.capture_date||"Unknown")).filter(Boolean))].join(", ");
- set("terrainPublishedStatus","North Wexford coastal pilot · "+g.dx+" m grid · survey "+surveyDates+" · "+(100*count/n).toFixed(1)+"% grid coverage (including sea). Experimental terrain, not flood risk.");
+ publishedStatus(label+" loaded · "+g.dx+" m grid · survey "+surveyDates+" · "+(100*count/n).toFixed(1)+"% grid coverage (including sea). Experimental terrain, not flood risk.");
  set("terrainPublishedAttribution","Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. Source NoData preserved; no independent water-body mask or field validation. Survey heights are not current measurements.");
  window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:detailed?"5":"20",ok:true}}));
  // Public terrain is loaded automatically, but research controls remain collapsed.
- }catch(e){if(token===request){if(loaded){$("terrainPublishedGrid").value=previousChoice;set("terrainPublishedStatus",previousStatus);set("terrainStatus",(e.message||"Selected dataset unavailable")+". Previous layer retained.");}else set("terrainPublishedStatus",(e.message||"Published terrain unavailable")+". Manual import remains available.");}}
- finally{clearTimeout(timer);if(button)button.disabled=false;}
+ }catch(e){if(token===request){const reason=e.name==="AbortError"?"Terrain download timed out. Try again on a stable connection":e.message||"Published terrain unavailable";const message=label+": "+reason+(loaded?"; "+(activePublishedChoice==="5m"?"5 m Parknacross":activePublishedChoice==="20m"?"20 m regional":"previous imported")+" layer retained.":"; no numerical terrain loaded.");publishedStatus(message);set("terrainStatus",message);}}
+ finally{clearTimeout(timer);controller.abort();if(token===request){publishedController=null;if(button)button.disabled=false;}}
 }
 const palettes={
  elevation:[[27,90,120],[93,163,120],[222,199,136],[129,92,69]],
@@ -202,7 +218,7 @@ function attach(m){
  $("terrainDownloadRaster").addEventListener("click",downloadRaster);
  loadPublished();
  $("terrainLoad").addEventListener("click",load);
- $("terrainClear").addEventListener("click",()=>{request++;clear();$("terrainLoad").disabled=false;$("terrainFile").value="";$("terrainPublishedLoad").disabled=false;set("terrainStatus","No terrain data loaded.");set("terrainPublishedStatus","Terrain cleared. Reload the published dataset if available.");});
+ $("terrainClear").addEventListener("click",()=>{request++;publishedController?.abort();publishedController=null;clear();$("terrainLoad").disabled=false;$("terrainFile").value="";$("terrainPublishedLoad").disabled=false;set("terrainStatus","No terrain data loaded.");publishedStatus("Terrain cleared. Reload the published dataset if available.");});
  $("terrainLayer").addEventListener("change",draw);
  $("terrainVisible").addEventListener("change",draw);
  for(const id of ["terrainSlopeMax","terrainDepthMin","terrainAreaMin"])$(id).addEventListener("change",()=>{if($("terrainLayer").value==="concurrence")draw();});
