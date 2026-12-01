@@ -1,0 +1,63 @@
+{
+  "approved_for_research": false,
+  "land_mask_reviewed": false,
+  "review_notes": "",
+  "inputs": {
+    "slope": {
+      "path": "slope.tif",
+      "sha256": "",
+      "source": "",
+      "licence": "",
+      "date": "",
+      "classification": ""
+    },
+    "depression": {
+      "path": "depression.tif",
+      "sha256": "",
+      "source": "",
+      "licence": "",
+      "date": "",
+      "classification": ""
+    },
+    "accumulation": {
+      "path": "accumulation.tif",
+      "sha256": "",
+      "source": "",
+      "licence": "",
+      "date": "",
+      "classification": ""
+    },
+    "soil": {
+      "path": "soil.tif",
+      "sha256": "",
+      "source": "",
+      "licence": "",
+      "date": "",
+      "classification": ""
+    },
+    "permeability": {
+      "path": "permeability.tif",
+      "sha256": "",
+      "source": "",
+      "licence": "",
+      "date": "",
+      "classification": ""
+    },
+    "land_cover": {
+      "path": "land_cover.tif",
+      "sha256": "",
+      "source": "",
+      "licence": "",
+      "date": "",
+      "classification": ""
+    },
+    "land_mask": {
+      "path": "land_mask.tif",
+      "sha256": "",
+      "source": "",
+      "licence": "",
+      "date": "",
+      "classification": ""
+    }
+  }
+}
