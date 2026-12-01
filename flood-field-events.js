@@ -134,12 +134,65 @@ function renderSnapshots(){
  table($("eventSnapshotList"),["Recorded","Label","Rain today","Cahore","Boleany","Action"],snapshots.slice().reverse().map(o=>[fmtDate(o.recorded_at_utc),o.label,o.rainfall_today,o.cahore_water_level,o.boleany_water_level,button("Delete",()=>{if(!confirm("Delete this local snapshot?"))return;snapshots=snapshots.filter(x=>x.id!==o.id);const ok=store(eventKey,snapshots);renderSnapshots();set("eventSnapshotStatus",ok?"Snapshot deleted.":"Storage unavailable; export remaining records.")})]),"No local environmental snapshots saved.");
  $("eventSnapshotExport").disabled=!snapshots.length;
 }
+/* Portable private backups. The passphrase never leaves the browser. */
+function encode64(a){let s="";for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s);}
+function decode64(s){return Uint8Array.from(atob(s),x=>x.charCodeAt(0));}
+async function backupKey(pass,salt){
+ const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function exportBackup(){
+ const pass=$("fieldBackupPass").value;
+ if(pass.length<12){set("fieldBackupStatus","Use a passphrase of at least 12 characters. Keep it safe; lost passphrases cannot be recovered.");return;}
+ try{
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await backupKey(pass,salt);
+ const plain=new TextEncoder().encode(JSON.stringify({version:1,observations,snapshots}));
+ const ciphertext=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,plain));
+ download("parknacross-private-survey-"+dayKey(Date.now())+".json",JSON.stringify({format:"parknacross-encrypted-survey",version:1,salt:encode64(salt),iv:encode64(iv),ciphertext:encode64(ciphertext)})+"\n","application/json");
+ set("fieldBackupStatus","Encrypted backup downloaded. Store it in your private cloud folder; it is not uploaded automatically.");
+ }catch(e){set("fieldBackupStatus","Backup encryption failed. Use a secure browser over HTTPS.");}
+ finally{$("fieldBackupPass").value="";}
+}
+function cleanObservation(o){
+ if(!validObservation(o))return null;
+ const txt=(v,n)=>String(v??"").slice(0,n);
+ return {observation_id:txt(o.observation_id,100),observed_at_utc:new Date(o.observed_at_utc).toISOString(),
+ latitude:Number(o.latitude),longitude:Number(o.longitude),gps_accuracy_m:validNum(o.gps_accuracy_m)&&Number(o.gps_accuracy_m)>=0?Number(o.gps_accuracy_m):null,
+ location_method:txt(o.location_method,60),feature_type:o.feature_type,water_presence:o.water_presence,estimated_depth_cm:validNum(o.estimated_depth_cm)&&Number(o.estimated_depth_cm)>=0&&Number(o.estimated_depth_cm)<=1000?Number(o.estimated_depth_cm):null,
+ site_id:txt(o.site_id,60),recent_rain_context:txt(o.recent_rain_context,200),public_access:txt(o.public_access,60),notes:txt(o.notes,800),photo_reference:txt(o.photo_reference,200),verification_status:"Unverified field observation"};
+}
+function cleanSnapshot(o){
+ if(!o||typeof o.id!=="string"||!Number.isFinite(Date.parse(o.recorded_at_utc)))return null;
+ const keys=["id","recorded_at_utc","label","rainfall_today","rainfall_today_note","rainfall_intensity","rainfall_intensity_note","cahore_water_level","cahore_note","boleany_water_level","boleany_note","weather_warning_status","warning_details","notes"];
+ return Object.fromEntries(keys.map(k=>[k,String(o[k]??"").slice(0,k==="id"?100:1000)]));
+}
+async function importBackup(){
+ const f=$("fieldBackupFile").files[0],pass=$("fieldBackupPass").value;
+ if(!f||!pass){set("fieldBackupStatus","Choose an encrypted backup and enter its passphrase.");return;}
+ if(f.size>8000000){set("fieldBackupStatus","Backup exceeds 8 MB.");return;}
+ try{
+ const pack=JSON.parse(await f.text());
+ if(pack.format!=="parknacross-encrypted-survey"||pack.version!==1)throw Error("Unsupported backup");
+ const salt=decode64(pack.salt),iv=decode64(pack.iv);if(salt.length!==16||iv.length!==12)throw Error("Invalid backup");
+ const key=await backupKey(pass,salt),raw=await crypto.subtle.decrypt({name:"AES-GCM",iv},key,decode64(pack.ciphertext));
+ const d=JSON.parse(new TextDecoder().decode(raw));if(d.version!==1||!Array.isArray(d.observations)||!Array.isArray(d.snapshots)||d.observations.length>500||d.snapshots.length>500)throw Error("Invalid records");
+ const a=d.observations.map(cleanObservation),b=d.snapshots.map(cleanSnapshot);if(a.some(x=>!x)||b.some(x=>!x))throw Error("Invalid records");
+ const newObs=[...new Map([...a,...observations].map(x=>[x.observation_id,x])).values()],newSnapshots=[...new Map([...b,...snapshots].map(x=>[x.id,x])).values()];
+ if(newObs.length>500||newSnapshots.length>500)throw Error("Merged record limit exceeded");
+ if(!confirm("Merge these private records into this device? Existing local records with the same IDs are kept."))return;
+ observations=newObs;snapshots=newSnapshots;const ok=store(fieldKey,observations)&&store(eventKey,snapshots);renderField();renderSnapshots();
+ set("fieldBackupStatus",ok?"Backup merged and saved locally. Re-export to update the private central backup.":"Merged for this session; storage unavailable. Export now.");
+ }catch(e){set("fieldBackupStatus","Unable to import. Check the passphrase, backup format and record limits.");}
+ finally{$("fieldBackupPass").value="";}
+}
 function attach(m){
- if(map)return;map=m;points=L.layerGroup();observations=read(fieldKey).filter(validObservation);snapshots=read(eventKey).filter(x=>x&&typeof x.id==="string"&&Number.isFinite(Date.parse(x.recorded_at_utc)));
+ if(map)return;map=m;points=L.layerGroup();observations=read(fieldKey).map(cleanObservation).filter(Boolean);snapshots=read(eventKey).map(cleanSnapshot).filter(Boolean);
  $("fieldMapShow").addEventListener("change",()=>{$("fieldMapShow").checked?points.addTo(map):map.removeLayer(points);});
  $("fieldGPS").addEventListener("click",gps);
  $("fieldUseCentre").addEventListener("click",()=>{const p=map.getCenter();setPosition(p.lat,p.lng,null,"Map centre");});
  $("fieldForm").addEventListener("submit",saveField);
+ $("fieldBackupSave").addEventListener("click",exportBackup);
+ $("fieldBackupRestore").addEventListener("click",importBackup);
  $("fieldExport").addEventListener("click",()=>download("parknacross-field-survey.csv",csv(observations,["observation_id","observed_at_utc","latitude","longitude","gps_accuracy_m","location_method","feature_type","water_presence","estimated_depth_cm","site_id","recent_rain_context","public_access","notes","photo_reference","verification_status"]),"text/csv;charset=utf-8"));
  $("fieldExportGeo").addEventListener("click",()=>download("parknacross-field-survey.geojson",JSON.stringify({type:"FeatureCollection",features:observations.map(observationFeature)},null,2),"application/geo+json"));
  renderField();renderSnapshots();
