@@ -1,0 +1,38 @@
+{
+  "review_date": "2026-12-01",
+  "review_scope": "Locally reproduced from uploaded, previously reviewed 2011 OPW archives; all 17 archive and DTM hashes matched; coverage image inspected; source NoData preserved; no independent water mask or surveyed elevation validation. Experimental display only.",
+  "tiles": {
+    "courtown-north": {
+      "x": 718200,
+      "y": 657500,
+      "width": 480,
+      "height": 480,
+      "dx": 5,
+      "dy": 5,
+      "valid_cells": 183814,
+      "elevation_sha256": "026a10a2daf3c2c470febf5622ae2ae80edfa7692c765b7b31508ceaf54b0483",
+      "sources": [
+        "OPW_3270_DTM.tif",
+        "OPW_3271_DTM.tif",
+        "OPW_3299_DTM.tif",
+        "OPW_3300_DTM.tif"
+      ]
+    },
+    "poulshone-south": {
+      "x": 718200,
+      "y": 652700,
+      "width": 480,
+      "height": 480,
+      "dx": 5,
+      "dy": 5,
+      "valid_cells": 144374,
+      "elevation_sha256": "939ccb549c5fdf4c09ce4efbbf1311b6bca4f177ac9a2db2030c13d3f748b9ec",
+      "sources": [
+        "OPW_3272_DTM.tif",
+        "OPW_3273_DTM.tif",
+        "OPW_3301_DTM.tif",
+        "OPW_3302_DTM.tif"
+      ]
+    }
+  }
+}
