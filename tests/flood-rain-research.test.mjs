@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const source=fs.readFileSync(new URL('../flood-rain-research.js',import.meta.url),'utf8');
+const sandbox={window:{addEventListener(){}},document:{addEventListener(){}},Intl,Date};
+vm.runInNewContext(source,sandbox);
+const {rainfallIndex,volume}=sandbox.window.ParknacrossRainResearch;
+const rows=Array.from({length:14},(_,i)=>({day:new Date(Date.UTC(2026,10,30-i)).toISOString().slice(0,10),rain_mm:10,sample_count:100}));
+const full=rainfallIndex(rows,'2026-12-01');
+assert.equal(full.coverage,14);assert.equal(full.seven,70);assert.ok(Math.abs(full.api-10*(1-.85**14)/.15)<1e-8);
+assert.equal(full.through,'2026-11-30');
+const gap=rainfallIndex(rows.slice(1),'2026-12-01');assert.equal(gap.api,null);assert.equal(gap.seven,null);
+const olderGap=rainfallIndex(rows.slice(0,13),'2026-12-01');assert.equal(olderGap.api,null);assert.equal(olderGap.seven,70);
+const conflict=rainfallIndex([...rows,{...rows[0],rain_mm:20}],'2026-12-01');assert.equal(conflict.coverage,13);assert.equal(conflict.api,null);assert.equal(conflict.seven,null);
+assert.equal(volume(70,10000),700);assert.equal(volume(null,10000),null);assert.equal(volume(70,undefined),null);
+console.log('PASS rainfall research: completed-day coverage, gaps, conflicting observations and gross volume.');
