@@ -87,7 +87,7 @@
 <section class="page-section" aria-labelledby="floodMapHeading"><article class="info-card">
 <h2 id="floodMapHeading">Interactive GIS map</h2>
 <p class="flood-note">Choose map layers to explore terrain, rivers and past flooding. Reference layers are not flood predictions.</p>
-<fieldset class="flood-controls"><legend>Map layers</legend><label>Basemap <select id="floodBase"><option value="street">Street map</option><option value="terrain">Topographic (contours)</option></select></label><label><input id="floodRivers" type="checkbox"> River flow network</label><label><input id="floodCatchments" type="checkbox"> WFD catchments</label><label><input id="floodLidar" type="checkbox"> Coastal LiDAR hillshade (2 m)</label><label><input id="floodHistory" type="checkbox"> Reported flood localities</label><label><input id="terrainVisible" type="checkbox" disabled> Numerical terrain overlay</label><label><input id="fieldMapShow" type="checkbox"> My survey observations</label><button id="floodReset" type="button">Reset local view</button></fieldset>
+<fieldset class="flood-controls"><legend>Map layers</legend><label>Basemap <select id="floodBase"><option value="street">Street map</option><option value="terrain">Topographic (contours)</option></select></label><label><input id="floodRivers" type="checkbox"> River flow network</label><label><input id="floodCatchments" type="checkbox"> WFD catchments</label><label><input id="floodSubcatchments" type="checkbox"> WFD subcatchments</label><label><input id="floodLidar" type="checkbox"> Coastal LiDAR hillshade (2 m)</label><label><input id="floodHistory" type="checkbox"> Reported flood localities</label><label><input id="terrainVisible" type="checkbox" disabled> Numerical terrain overlay</label><label><input id="fieldMapShow" type="checkbox"> My survey observations</label><button id="floodReset" type="button">Reset local view</button></fieldset>
 <details class="flood-disclosure"><summary>Soil, geology &amp; land cover</summary>
 <div class="env-layer-list">
 <label><input id="envSoil" type="checkbox"> Indicative soil drainage</label><small id="envSoilStatus" role="status">Off</small>
@@ -148,12 +148,12 @@
 <h3>Record an environmental snapshot</h3><p class="flood-note">Save current displayed rainfall, gauge readings and warnings with their observation notes. Load Boleany first if wanted. Values may have different observation times. This is a device-local log, not a continuous server archive.</p>
 <div class="env-form"><label>Event label <input id="eventLabel" maxlength="100" placeholder="e.g. Heavy rainfall"></label><label>Notes <textarea id="eventNotes" maxlength="800" rows="2"></textarea></label></div><div class="back-links"><button class="button" type="button" id="eventSnapshotSave">Save snapshot locally</button><button class="button" type="button" id="eventSnapshotExport" disabled>Export snapshots CSV</button></div><p id="eventSnapshotStatus" role="status" class="flood-note"></p><div id="eventSnapshotList"></div></details></article></section>
 <section class="page-section"><article class="info-card"><h2>Field surveys &amp; coastal change</h2><details class="flood-disclosure"><summary>Mobile observation recorder</summary>
-<p class="flood-note">Record drainage features, wet and dry comparison sites, shoreline reference points, erosion and deposition. Only survey from safe, publicly accessible locations. Do not enter floodwater, climb cliffs, trespass or approach unstable shoreline edges.</p>
+<p class="flood-note">Record drainage features (including observed culvert inlets/outlets), wet and dry comparison sites, shoreline reference points, erosion and deposition. Never enter a culvert or infer its connectivity from a single observation. Only survey from safe, publicly accessible locations. Do not enter floodwater, climb cliffs, trespass or approach unstable shoreline edges.</p>
 <div class="back-links"><button class="button" type="button" id="fieldGPS">Use my GPS</button><button class="button" type="button" id="fieldUseCentre">Use map centre</button></div>
 <p id="fieldLocationStatus" class="flood-note" role="status">Choose GPS, map centre or enter coordinates manually.</p>
 <form id="fieldForm" class="env-form">
 <label>Latitude <input id="fieldLat" type="number" step="any" min="52.35" max="52.95" required></label><label>Longitude <input id="fieldLon" type="number" step="any" min="-6.65" max="-5.95" required></label>
-<label>Feature <select id="fieldType"><option>Standing water</option><option>Dry comparison site</option><option>Blocked drain</option><option>Drainage channel</option><option>Stream overflow</option><option>Shoreline reference</option><option>Cliff or dune erosion</option><option>Sediment deposition</option><option>Other</option></select></label>
+<label>Feature <select id="fieldType"><option>Standing water</option><option>Dry comparison site</option><option>Blocked drain</option><option>Drainage channel</option><option>Culvert inlet</option><option>Culvert outlet</option><option>Road drainage</option><option>Stream overflow</option><option>Shoreline reference</option><option>Cliff or dune erosion</option><option>Sediment deposition</option><option>Other</option></select></label>
 <label>Water presence <select id="fieldWater"><option>Not assessed</option><option>Standing water</option><option>Flowing water</option><option>Dry</option></select></label>
 <label>Estimated water depth (cm, optional) <input id="fieldDepth" type="number" min="0" max="1000" step="any"></label>
 <label>Repeat-survey site ID <input id="fieldSite" maxlength="60" placeholder="e.g. Poulshone-01"></label>
@@ -191,7 +191,7 @@
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.15.0/dist/proj4.js"></script>
 <script src="flood-terrain-core.js?v=20261130-terrain"></script>
 <script src="flood-terrain-tools.js?v=20261201-gis-quality"></script>
-<script src="flood-field-events.js?v=20261201-gis-quality"></script>
+<script src="flood-field-events.js?v=20261201-private-research"></script>
 <script src="flood-public-archive.js?v=20261201-gis-quality"></script>
 <script src="flood-gis-quality.js?v=20261201-gis-quality"></script>
 <script src="flood-environment.js?v=20261201-source-review"></script>
