@@ -50,7 +50,9 @@ let archiveBusy=false,archiveLast=0;
    set("flood"+hours,number(result.total)?result.total.toFixed(1)+" mm":"Unavailable");
    set("flood"+hours+"Note",number(result.total)?"Estimate · to "+when(result.end):result.reason);
  }
- const result=calendarTotal(results[1].status==="fulfilled"?results[1].value.days:[]);
+ const days=results[1].status==="fulfilled"?results[1].value.days:[];
+ window.dispatchEvent(new CustomEvent("parknacross:gis-daily",{detail:{days}}));
+ const result=calendarTotal(days);
  set("flood30",result.count?result.total.toFixed(1)+" mm":"Unavailable");
  set("flood30Note",result.count===30?"30 calendar days · includes today":result.count?"Partial archive · "+result.count+"/30 days":"Daily archive unavailable");
  }finally{archiveBusy=false;}
