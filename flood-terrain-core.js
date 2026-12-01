@@ -42,5 +42,21 @@ function analyze(g){
  return {elevation:z,slope,depression,accumulation:acc,parent};
 }
 function sample(g,x,y,arr=g.z){const c=Math.floor((x-g.x)/g.dx),r=Math.floor((g.y-y)/g.dy);return c>=0&&c<g.w&&r>=0&&r<g.h?arr[r*g.w+c]:NaN;}
-root.ParknacrossTerrainCore={validate,ascii,analyze,sample};
+// Traverse reverse single-flow links. The result is bounded by the loaded DTM.
+function upstream(g,parent,outlet){
+ validate(g);const n=g.z.length;
+ if(parent.length!==n||!Number.isInteger(outlet)||outlet<0||outlet>=n||!Number.isFinite(g.z[outlet]))throw Error("Choose a covered terrain cell.");
+ const head=new Int32Array(n).fill(-1),next=new Int32Array(n).fill(-1);
+ for(let i=0;i<n;i++){const p=parent[i];if(p>=0&&p<n&&p!==i&&Number.isFinite(g.z[i])&&Number.isFinite(g.z[p])){next[i]=head[p];head[p]=i;}}
+ const mask=new Float32Array(n).fill(NaN),queue=new Int32Array(n);let end=1;queue[0]=outlet;mask[outlet]=1;let boundary=false;
+ for(let k=0;k<end;k++){const i=queue[k],x=i%g.w,y=Math.floor(i/g.w);if(x===0||x===g.w-1||y===0||y===g.h-1)boundary=true;
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=x+dx,b=y+dy;if(a>=0&&a<g.w&&b>=0&&b<g.h&&!Number.isFinite(g.z[b*g.w+a]))boundary=true;}
+ for(let j=head[i];j>=0;j=next[j])if(!Number.isFinite(mask[j])){mask[j]=1;queue[end++]=j;}}
+ return {mask,cells:end,area:end*g.dx*g.dy,boundary};
+}
+function drainage(g,a,threshold){
+ if(!Number.isFinite(threshold)||threshold<=0||a.length!==g.z.length)throw Error("Invalid drainage threshold.");
+ return Float32Array.from(a,(v,i)=>Number.isFinite(g.z[i])&&Number.isFinite(v)&&v>=threshold?v:NaN);
+}
+root.ParknacrossTerrainCore={validate,ascii,analyze,sample,upstream,drainage};
 })(typeof self!=="undefined"?self:globalThis);
