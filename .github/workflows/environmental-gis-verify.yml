@@ -1,10 +1,13 @@
 name: Environmental GIS live verification
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '35 6 * * 1'
   push:
     branches: [main]
     paths:
       - '.github/workflows/environmental-gis-verify.yml'
+      - 'scripts/verify-live-flood-page.py'
 permissions:
   contents: read
 concurrency:
