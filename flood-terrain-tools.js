@@ -61,7 +61,9 @@ async function load(){
 async function loadPublished(){
  if($("terrainLoad").disabled)return;
  const token=++request;
- const detailed=$("terrainPublishedGrid")?.value==="5m",label=detailed?"5 m Parknacross":"20 m regional";
+ const choice=$("terrainPublishedGrid")?.value||"20m";
+ const catalogue={"20m":{label:"20 m regional",file:"manifest.json",id:"20"},"5m":{label:"5 m Parknacross",file:"manifest-5m.json",id:"5"},"5m-north":{label:"5 m Courtown north",file:"manifest-courtown-north.json",id:"North"},"5m-south":{label:"5 m Poulshone south",file:"manifest-poulshone-south.json",id:"South"}};
+ const entry=catalogue[choice]||catalogue["20m"],label=entry.label,detailed=choice!=="20m",manifestPath="terrain/"+entry.file;
  publishedController?.abort();
  if(!map||!window.proj4||!core){publishedStatus("Terrain map or projection library unavailable. Reopen this page and try again.");return;}
  const button=$("terrainPublishedLoad");if(button)button.disabled=true;
@@ -69,8 +71,8 @@ async function loadPublished(){
  const timer=setTimeout(()=>controller.abort(),60000);
  publishedStatus("Loading "+label+" terrain…");
  try{
- const response=await fetch(detailed?"terrain/manifest-5m.json":"terrain/manifest.json",{cache:"no-store",signal:controller.signal});
- if(!response.ok)throw Error(detailed?"5 m detail package not yet installed":"Published dataset catalogue unavailable");
+ const response=await fetch(manifestPath,{cache:"no-store",signal:controller.signal});
+ if(!response.ok)throw Error(detailed?"Selected 5 m package not yet installed":"Published dataset catalogue unavailable");
  const m=await response.json();
  if(token!==request)return;
  if(m.status!=="ready")throw Error("Selected numerical terrain dataset is not yet published");
@@ -112,16 +114,16 @@ async function loadPublished(){
  publishedStatus("Rendering "+label+" terrain…");
  await new Promise(resolve=>setTimeout(resolve,0));if(token!==request)return;
  clear();activate(g,a,"Published DTM · "+g.dx+" × "+g.dy+" m grid · "+m.vertical_datum+" · reviewed "+m.review.date+" · experimental derived layers",{fit:detailed});
- activePublishedChoice=detailed?"5m":"20m";
- $("terrainDataManifest").href=detailed?"terrain/manifest-5m.json":"terrain/manifest.json";
+ activePublishedChoice=label;
+ $("terrainDataManifest").href=manifestPath;
  $("terrainDataManifest").hidden=false;
  $("terrainDownloadRaster").disabled=false;
  const surveyDates=[...new Set(m.sources.map(source=>String(source.capture_date||"Unknown")).filter(Boolean))].join(", ");
  publishedStatus(label+" loaded · "+g.dx+" m grid · survey "+surveyDates+" · "+(100*count/n).toFixed(1)+"% grid coverage (including sea). Experimental terrain, not flood risk.");
  set("terrainPublishedAttribution","Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. Source NoData preserved; no independent water-body mask or field validation. Survey heights are not current measurements.");
- window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:detailed?"5":"20",ok:true}}));
+ window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:entry.id,ok:true}}));
  // Public terrain is loaded automatically, but research controls remain collapsed.
- }catch(e){if(token===request){const reason=e.name==="AbortError"?"Terrain download timed out. Try again on a stable connection":e.message||"Published terrain unavailable";const message=label+": "+reason+(loaded?"; "+(activePublishedChoice==="5m"?"5 m Parknacross":activePublishedChoice==="20m"?"20 m regional":"previous imported")+" layer retained.":"; no numerical terrain loaded.");publishedStatus(message);set("terrainStatus",message);window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:detailed?"5":"20",ok:false}}));}}
+ }catch(e){if(token===request){const reason=e.name==="AbortError"?"Terrain download timed out. Try again on a stable connection":e.message||"Published terrain unavailable";const message=label+": "+reason+(loaded?"; "+(activePublishedChoice||"previous imported")+" layer retained.":"; no numerical terrain loaded.");publishedStatus(message);set("terrainStatus",message);window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:entry.id,ok:false}}));}}
  finally{clearTimeout(timer);controller.abort();if(token===request){publishedController=null;if(button)button.disabled=false;}}
 }
 const palettes={
