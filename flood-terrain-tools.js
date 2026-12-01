@@ -59,6 +59,8 @@ async function load(){
 async function loadPublished(){
  if($("terrainLoad").disabled)return;
  const token=++request;
+ const previousStatus=$("terrainPublishedStatus")?.textContent||"";
+ const previousChoice=$("terrainDataManifest")?.getAttribute("href")?.includes("manifest-5m")?"5m":"20m";
  if(!map||!window.proj4||!core){set("terrainPublishedStatus","Terrain map or projection library unavailable.");return;}
  const button=$("terrainPublishedLoad");if(button)button.disabled=true;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
@@ -69,7 +71,7 @@ async function loadPublished(){
  if(!response.ok)throw Error(detailed?"5 m detail package not yet installed":"Published dataset catalogue unavailable");
  const m=await response.json();
  if(token!==request)return;
- if(m.status!=="ready"){if(loaded){set("terrainStatus","Selected published dataset not ready; previous layer retained.");return;}set("terrainPublishedStatus","Numerical terrain data not yet published. Reference layers remain available.");set("terrainPublishedAttribution","");return;}
+ if(m.status!=="ready"){if(loaded){$("terrainPublishedGrid").value=previousChoice;set("terrainPublishedStatus",previousStatus);set("terrainStatus","Selected published dataset not ready; previous layer retained.");return;}set("terrainPublishedStatus","Numerical terrain data not yet published. Reference layers remain available.");set("terrainPublishedAttribution","");return;}
  if(m.version!==1||m.crs!=="EPSG:2157"||m.kind!=="bare-earth DTM"||m.units!=="m"||m.encoding!=="float32-le"||typeof m.vertical_datum!=="string"||!m.vertical_datum.trim()||!Array.isArray(m.sources)||!m.sources.length||m.review?.approved!==true||typeof m.review?.date!=="string"||typeof m.review?.notes!=="string"||!m.review.notes.trim())throw Error("Invalid or unreviewed dataset metadata");
  const g={w:m.width,h:m.height,x:m.x,y:m.y,dx:m.dx,dy:m.dy};
  const n=g.w*g.h;
@@ -102,7 +104,7 @@ async function loadPublished(){
  set("terrainPublishedStatus","North Wexford coastal pilot · "+g.dx+" m grid · survey "+surveyDates+" · "+(100*count/n).toFixed(1)+"% grid coverage (including sea). Experimental terrain, not flood risk.");
  set("terrainPublishedAttribution","Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. Source NoData preserved; no independent water-body mask or field validation. Survey heights are not current measurements.");
  // Public terrain is loaded automatically, but research controls remain collapsed.
- }catch(e){if(token===request){if(loaded)set("terrainStatus",(e.message||"Selected dataset unavailable")+". Previous layer retained.");else set("terrainPublishedStatus",(e.message||"Published terrain unavailable")+". Manual import remains available.");}}
+ }catch(e){if(token===request){if(loaded){$("terrainPublishedGrid").value=previousChoice;set("terrainPublishedStatus",previousStatus);set("terrainStatus",(e.message||"Selected dataset unavailable")+". Previous layer retained.");}else set("terrainPublishedStatus",(e.message||"Published terrain unavailable")+". Manual import remains available.");}}
  finally{clearTimeout(timer);if(button)button.disabled=false;}
 }
 const palettes={
