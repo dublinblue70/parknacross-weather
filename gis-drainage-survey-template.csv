@@ -1,0 +1,1 @@
+observation_id,site_id,observed_at_utc,latitude,longitude,gps_accuracy_m,feature_type,condition,water_presence,flow_direction_observed,access_status,photo_reference,notes,verification_status
