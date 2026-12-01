@@ -23,6 +23,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/archive-environment.py
+      - name: Recover missing recent historical rainfall where available
+        run: python scripts/archive-environment.py --repair-rain
       - name: Commit public observation records only
         run: |
           git add environment-archive/
