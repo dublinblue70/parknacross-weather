@@ -13,7 +13,7 @@ function toXY(ll){return transformer().forward([ll.lng,ll.lat]);}
 function toLL(x,y){const [lon,lat]=transformer().inverse([x,y]);return L.latLng(lat,lon);}
 function clearProfile(){first=null;if(profileLine)profileLine.remove();profileLine=null;$("terrainProfileChart").replaceChildren();set("terrainProfileNote","Choose profile mode and click two map points.");}
 function clear(){
- grid=null;analysis=null;loaded=false;activePublishedChoice=null;renderLookup=null;catchment=null;routing=null;set("terrainCatchmentStatus","Select an outlet on the map after loading terrain.");if(overlay)overlay.remove();overlay=null;clearProfile();
+ grid=null;analysis=null;loaded=false;activePublishedChoice=null;renderLookup=null;catchment=null;routing=null;window.dispatchEvent(new CustomEvent("parknacross:gis-catchment",{detail:null}));set("terrainCatchmentStatus","Select an outlet on the map after loading terrain.");if(overlay)overlay.remove();overlay=null;clearProfile();
  for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear","terrainVisible"])$(id).disabled=true;
  $("terrainVisible").checked=false;
  if($("terrainDownloadRaster"))$("terrainDownloadRaster").disabled=true;
@@ -249,6 +249,7 @@ function attach(m){
  setTimeout(()=>{if(grid!==g||mode!=="catchment")return;try{
   routing=routing||core.analyze(g);
   catchment=core.upstream(g,routing.parent,row*g.w+col);
+  window.dispatchEvent(new CustomEvent("parknacross:gis-catchment",{detail:{area:catchment.area,boundary:catchment.boundary}}));
   $("terrainLayer").value="catchment";$("terrainVisible").checked=true;draw();
   set("terrainCatchmentStatus",fmt(catchment.area/10000,2)+" ha · "+catchment.cells.toLocaleString("en-IE")+" cells · "+(catchment.boundary?"Touches grid edge or NoData; upstream coverage may be incomplete.":"No grid edge/NoData contact detected.")+" Recomputed terrain routing; not a surveyed catchment or flood model.");
  }catch(e){set("terrainCatchmentStatus",e.message||"Unable to calculate upstream area.");}},0);
