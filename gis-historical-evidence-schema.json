@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Private documented historical standing-water / dry comparison points",
+  "description": "No locality centres, geocoded town names, approximate reports, predicted flooding or unobserved dry labels. Record only documented point evidence of comparable surface-water observations, with independently supported horizontal accuracy at most 10 metres. Keep privately; no public upload.",
+  "type": "object",
+  "required": [
+    "type",
+    "features"
+  ],
+  "properties": {
+    "type": {
+      "const": "FeatureCollection"
+    },
+    "features": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "required": [
+          "type",
+          "geometry",
+          "properties"
+        ],
+        "properties": {
+          "type": {
+            "const": "Feature"
+          },
+          "geometry": {
+            "type": "object",
+            "required": [
+              "type",
+              "coordinates"
+            ],
+            "properties": {
+              "type": {
+                "const": "Point"
+              },
+              "coordinates": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number",
+                    "minimum": -6.65,
+                    "maximum": -5.95
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 52.35,
+                    "maximum": 52.95
+                  }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          },
+          "properties": {
+            "type": "object",
+            "required": [
+              "source_type",
+              "source_url",
+              "exact_location_confirmed",
+              "location_accuracy_m",
+              "site_id",
+              "observed_at_utc",
+              "feature_type",
+              "water_presence"
+            ],
+            "properties": {
+              "source_type": {
+                "const": "historical"
+              },
+              "source_url": {
+                "type": "string",
+                "pattern": "^https://"
+              },
+              "exact_location_confirmed": {
+                "const": true
+              },
+              "location_accuracy_m": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10
+              },
+              "site_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "observed_at_utc": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "feature_type": {
+                "enum": [
+                  "Standing water",
+                  "Dry comparison site"
+                ]
+              },
+              "water_presence": {
+                "enum": [
+                  "Standing water",
+                  "Dry"
+                ]
+              },
+              "source_description": {
+                "type": "string"
+              },
+              "rainfall_context": {
+                "type": "string"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "feature_type": {
+                      "const": "Standing water"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "water_presence": {
+                      "const": "Standing water"
+                    }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "water_presence": {
+                      "const": "Dry"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
