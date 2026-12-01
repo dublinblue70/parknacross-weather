@@ -22,6 +22,16 @@ jobs:
       - run: python -m pip install 'requests==2.32.5'
       - name: Query OPW catalogues and acquire licensed candidate files
         run: python scripts/prepare-north-wexford-terrain.py acquire --download --out terrain-candidates --limit 24
+      - name: Inventory wider North Wexford terrain coverage (metadata only)
+        if: always()
+        run: python scripts/prepare-north-wexford-terrain.py acquire --scope regional --out regional-terrain-inventory
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: north-wexford-regional-inventory
+          path: regional-terrain-inventory/
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
