@@ -1,6 +1,11 @@
 name: Stage 5 m coastal terrain extension
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Install only if locally reviewed fingerprints match
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -19,8 +24,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m pip install numpy rasterio requests
+      - run: python -m pip install numpy rasterio==1.5.0 requests
       - run: python scripts/stage-5m-terrain-extension.py
+      - run: python scripts/review-5m-terrain-extension.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -28,3 +34,28 @@ jobs:
           path: terrain-extension-staging/
           if-no-files-found: warn
           retention-days: 7
+  install:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: stage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: courtown-poulshone-5m-staged-unreviewed
+          path: terrain-extension-staging
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/review-5m-terrain-extension.py --install
+      - run: node tests/terrain-catchment.test.mjs && node tests/notification-terrain-stability.test.mjs && node release-check.mjs
+      - name: Commit verified numerical terrain
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add terrain/manifest-courtown-north.json terrain/manifest-poulshone-south.json terrain/*.f32
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Publish reviewed experimental 5 m coastal extension"
+          git push origin HEAD:main
