@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id),set=(id,s)=>{if($(id))$(id).textContent=
 const core=window.ParknacrossTerrainCore;
 const ITM="+proj=tmerc +lat_0=53.5 +lon_0=-8 +k=0.99982 +x_0=600000 +y_0=750000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs";
 const coverage="https://gsi.geodata.gov.ie/server/rest/services/Lidar/IE_GSI_LiDAR_Coverage_OPW_IE26_ITM/FeatureServer/3/query";
-let map,grid,analysis,overlay,profileLine,first,mode="inspect",request=0,loaded=false,projection,publishedController,activePublishedChoice=null;
+let map,grid,analysis,overlay,profileLine,first,mode="inspect",request=0,loaded=false,projection,publishedController,activePublishedChoice=null,renderLookup=null;
 const publishedStatus=s=>{set("terrainPublishedStatus",s);set("terrainPublishedFeedback",s);};
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):"No data";
 function transformer(){return projection||(projection=window.proj4("EPSG:4326",ITM));}
@@ -13,7 +13,7 @@ function toXY(ll){return transformer().forward([ll.lng,ll.lat]);}
 function toLL(x,y){const [lon,lat]=transformer().inverse([x,y]);return L.latLng(lat,lon);}
 function clearProfile(){first=null;if(profileLine)profileLine.remove();profileLine=null;$("terrainProfileChart").replaceChildren();set("terrainProfileNote","Choose profile mode and click two map points.");}
 function clear(){
- grid=null;analysis=null;loaded=false;activePublishedChoice=null;if(overlay)overlay.remove();overlay=null;clearProfile();
+ grid=null;analysis=null;loaded=false;activePublishedChoice=null;renderLookup=null;if(overlay)overlay.remove();overlay=null;clearProfile();
  for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear","terrainVisible"])$(id).disabled=true;
  $("terrainVisible").checked=false;
  if($("terrainDownloadRaster"))$("terrainDownloadRaster").disabled=true;
@@ -121,7 +121,7 @@ async function loadPublished(){
  set("terrainPublishedAttribution","Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. Source NoData preserved; no independent water-body mask or field validation. Survey heights are not current measurements.");
  window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:detailed?"5":"20",ok:true}}));
  // Public terrain is loaded automatically, but research controls remain collapsed.
- }catch(e){if(token===request){const reason=e.name==="AbortError"?"Terrain download timed out. Try again on a stable connection":e.message||"Published terrain unavailable";const message=label+": "+reason+(loaded?"; "+(activePublishedChoice==="5m"?"5 m Parknacross":activePublishedChoice==="20m"?"20 m regional":"previous imported")+" layer retained.":"; no numerical terrain loaded.");publishedStatus(message);set("terrainStatus",message);}}
+ }catch(e){if(token===request){const reason=e.name==="AbortError"?"Terrain download timed out. Try again on a stable connection":e.message||"Published terrain unavailable";const message=label+": "+reason+(loaded?"; "+(activePublishedChoice==="5m"?"5 m Parknacross":activePublishedChoice==="20m"?"20 m regional":"previous imported")+" layer retained.":"; no numerical terrain loaded.");publishedStatus(message);set("terrainStatus",message);window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:detailed?"5":"20",ok:false}}));}}
  finally{clearTimeout(timer);controller.abort();if(token===request){publishedController=null;if(button)button.disabled=false;}}
 }
 const palettes={
@@ -153,12 +153,22 @@ function draw(){
  let min=Infinity,max=-Infinity;
  for(const v of a)if(Number.isFinite(v)){min=Math.min(min,v);max=Math.max(max,v);}
  if(!Number.isFinite(min)){set("terrainLegend","No valid cells for selected layer.");return;}
- const canvas=document.createElement("canvas"),w=Math.min(g.w,512),h=Math.min(g.h,512);canvas.width=w;canvas.height=h;
+ const limit=window.matchMedia?.("(max-width: 700px)")?.matches?320:512;
+ const scale=Math.min(1,limit/Math.max(g.w,g.h)),w=Math.max(1,Math.round(g.w*scale)),h=Math.max(1,Math.round(g.h*scale));
+ const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
  const ctx=canvas.getContext("2d"),im=ctx.createImageData(w,h);
- const nw=map.options.crs.project(g.bounds.getNorthWest()),se=map.options.crs.project(g.bounds.getSouthEast());
+ if(!renderLookup||renderLookup.g!==g||renderLookup.w!==w||renderLookup.h!==h){
+  const nw=map.options.crs.project(g.bounds.getNorthWest()),se=map.options.crs.project(g.bounds.getSouthEast()),indices=new Int32Array(w*h).fill(-1);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const ll=map.options.crs.unproject(L.point(nw.x+(se.x-nw.x)*(x+.5)/w,nw.y+(se.y-nw.y)*(y+.5)/h)),p=toXY(ll);
+   const col=Math.floor((p[0]-g.x)/g.dx),row=Math.floor((g.y-p[1])/g.dy);
+   if(col>=0&&col<g.w&&row>=0&&row<g.h)indices[y*w+x]=row*g.w+col;
+  }
+  renderLookup={g,w,h,indices};
+ }
  const norm=v=>key==="concurrence"?v/3:key==="accumulation"?Math.log1p(Math.max(0,v-min))/Math.log1p(Math.max(1,max-min)):(v-min)/(max-min||1);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
- const ll=map.options.crs.unproject(L.point(nw.x+(se.x-nw.x)*(x+.5)/w,nw.y+(se.y-nw.y)*(y+.5)/h)),p=toXY(ll),v=core.sample(g,p[0],p[1],a);
+ const cell=renderLookup.indices[y*w+x],v=cell<0?NaN:a[cell];
  if(!Number.isFinite(v))continue;
  const t=Math.max(0,Math.min(1,norm(v)))*3,k=Math.min(2,Math.floor(t)),f=t-k,colors=palettes[key],idx=(y*w+x)*4;
  for(let c=0;c<3;c++)im.data[idx+c]=Math.round(colors[k][c]*(1-f)+colors[k+1][c]*f);im.data[idx+3]=255;
