@@ -19,7 +19,7 @@ function csvCell(value){
  return '"'+s.replace(/"/g,'""')+'"';
 }
 function csv(rows,headers){return [headers,...rows.map(r=>headers.map(k=>r[k]??""))].map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n";}
-const types=["Standing water","Dry comparison site","Blocked drain","Drainage channel","Stream overflow","Shoreline reference","Cliff or dune erosion","Sediment deposition","Other"];
+const types=["Standing water","Dry comparison site","Blocked drain","Drainage channel","Culvert inlet","Culvert outlet","Road drainage","Stream overflow","Shoreline reference","Cliff or dune erosion","Sediment deposition","Other"];
 const waterStates=["Standing water","Flowing water","Dry","Not assessed"];
 const inBounds=(lat,lon)=>validNum(lat)&&validNum(lon)&&Number(lat)>=52.35&&Number(lat)<=52.95&&Number(lon)>=-6.65&&Number(lon)<=-5.95;
 function setPosition(lat,lon,accuracy,method){
