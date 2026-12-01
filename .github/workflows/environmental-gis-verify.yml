@@ -1,0 +1,31 @@
+name: Environmental GIS live verification
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/environmental-gis-verify.yml'
+permissions:
+  contents: read
+concurrency:
+  group: environmental-gis-live-check
+  cancel-in-progress: true
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.56.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/verify-live-flood-page.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: environmental-gis-live-verification
+          path: terrain-live-check/
+          if-no-files-found: warn
+          retention-days: 7
