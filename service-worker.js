@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-269-20261201-catchment";
+const CACHE_NAME = "parknacross-v38-4-270-20261201-gis-integrated";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
@@ -57,6 +57,7 @@ const STATIC_ASSETS = [
   "./coast.html",
   "./flood.html",
   "./flood-context.js",
+  "./flood-rain-research.js",
   "./flood-terrain-core.js",
   "./flood-terrain-tools.js",
   "./flood-environment.js",
@@ -236,7 +237,7 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
 
   // Never reuse a withdrawn or superseded terrain publication manifest.
-  if (url.origin === self.location.origin && /\/terrain\/manifest(?:-5m)?\.json$/.test(url.pathname)) return;
+  if (url.origin === self.location.origin && /\/terrain\/manifest(?:-5m|-courtown-north|-poulshone-south)?\.json$/.test(url.pathname)) return;
 
   // Cache API only accepts safe idempotent resources here. Let non-GET
   // requests pass straight through instead of attempting cache.put().
