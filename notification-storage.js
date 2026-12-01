@@ -8,6 +8,7 @@
  const backupName='pw-notification-preferences-v1'; // Deliberately outside release-cache cleanup.
  const backupUrl=key=>new URL('/__pw_notification_backup__/'+encodeURIComponent(key),location.origin).href;
  let backupWrites=Promise.resolve();
+ const diagnostic={indexedDB:'checking',cache:'checking'};
  const parse=raw=>{try{return JSON.parse(raw);}catch{return undefined;}};
  const valid=(raw,key)=>typeof raw==='string'&&(()=>{const v=parse(raw);return v===null?key===keys[1]:!!v&&typeof v==='object'&&!Array.isArray(v);})();
  const local=key=>{try{const raw=localStorage.getItem(key);return valid(raw,key)?raw:null;}catch{return null;}};
@@ -63,12 +64,12 @@
   try{localStorage.setItem(key,value);}catch(error){if(!database)throw error;}
  }
  const indexedReady=new Promise(resolve=>{
-  if(!window.indexedDB){resolve();return;}
+  if(!window.indexedDB){diagnostic.indexedDB='unavailable';resolve();return;}
   let finished=false;const finish=()=>{if(finished)return;finished=true;resolve();};
   try{const request=window.indexedDB.open('parknacross-notifications',1);
    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('preferences'))request.result.createObjectStore('preferences');};
-   request.onerror=request.onblocked=finish;
-   request.onsuccess=()=>{database=request.result;database.onversionchange=()=>{database.close();database=null;};
+   request.onerror=request.onblocked=()=>{diagnostic.indexedDB='unavailable';finish();};
+   request.onsuccess=()=>{diagnostic.indexedDB='available';database=request.result;database.onversionchange=()=>{database.close();database=null;};
     const jobs=keys.map(key=>new Promise(done=>{try{const tx=database.transaction('preferences','readonly'),read=tx.objectStore('preferences').get(key);read.onerror=()=>done();read.onsuccess=()=>{
      const current=getItem(key),selected=choose(key,current,read.result);
      if(selected!==null){memory.set(key,selected);if(selected!==local(key)){recovered.add(key);try{localStorage.setItem(key,selected);}catch{}}}
@@ -80,18 +81,18 @@
  });
  // Read all backups before repairing any of them, including when IndexedDB
  // is unavailable. A missing record is not an explicit disable.
- const cacheReady=(async()=>{if(!window.caches)return;try{
-  const cache=await caches.open(backupName);
+ const cacheReady=(async()=>{if(!window.caches){diagnostic.cache='unavailable';return;}try{
+  const cache=await caches.open(backupName);diagnostic.cache='available';
   await Promise.all(keys.map(async key=>{const response=await cache.match(backupUrl(key));if(!response)return;
    const selected=choose(key,getItem(key),await response.text());
    if(selected!==null){memory.set(key,selected);if(selected!==local(key)){recovered.add(key);try{localStorage.setItem(key,selected);}catch{}}}
   }));
- }catch{}})();
+ }catch{diagnostic.cache='unavailable';}})();
  const ready=Promise.all([indexedReady,cacheReady]).then(()=>{
   for(const key of keys){const selected=getItem(key);if(selected!==null)persist(key,selected);}
   window.dispatchEvent(new Event('parknacross:notification-storage-ready'));
  });
  // Keep backup current when a different tab saves an explicit choice.
  window.addEventListener?.('storage',event=>{if(keys.includes(event.key)&&valid(event.newValue,event.key)){const selected=choose(event.key,event.newValue,memory.get(event.key));memory.set(event.key,selected);persist(event.key,selected);}});
- window.PWNotificationStorage={getItem,setItem,ready,wasRecovered:key=>recovered.has(key)};
+ window.PWNotificationStorage={getItem,setItem,ready,wasRecovered:key=>recovered.has(key),diagnostics:()=>{const p=parse(getItem(keys[0])),b=parse(getItem(keys[1]));return {choice:p?.explicitlyDisabled?'off':p?.enabled||b?.active?'enabled':'not found',background:b?.active===true,local:local(keys[0])!==null,restored:recovered.has(keys[0]),savedAt:Number(p?.__pwSavedAt)||null,...diagnostic};}};
 })();
