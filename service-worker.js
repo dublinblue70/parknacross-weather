@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-265-20261130-env-research";
+const CACHE_NAME = "parknacross-v38-4-265-20261201-gis-project";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
@@ -61,6 +61,8 @@ const STATIC_ASSETS = [
   "./flood-terrain-tools.js",
   "./flood-environment.js",
   "./flood-field-events.js",
+  "./flood-public-archive.js",
+  "./environmental-gis-project.html",
   "./flood-field-survey.csv",
   "./cahore-waterlevel.css",
   "./cahore-waterlevel.js",
@@ -230,7 +232,7 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
 
   // Never reuse a withdrawn or superseded terrain publication manifest.
-  if (url.origin === self.location.origin && url.pathname.endsWith("/terrain/manifest.json")) return;
+  if (url.origin === self.location.origin && /\/terrain\/manifest(?:-5m)?\.json$/.test(url.pathname)) return;
 
   // Cache API only accepts safe idempotent resources here. Let non-GET
   // requests pass straight through instead of attempting cache.put().
@@ -248,7 +250,8 @@ self.addEventListener("fetch", event => {
     url.hostname === "waterlevel.ie" ||
     url.hostname === "gis.epa.ie" ||
     url.hostname === "gsi.geodata.gov.ie" ||
-    url.hostname === "tile.openmaps.fr"
+    url.hostname === "tile.openmaps.fr" ||
+    url.hostname === "raw.githubusercontent.com" && url.pathname.includes("/dublinblue70/parknacross-weather/main/environment-archive/")
   ) return;
 
   if (request.mode === "navigate") {
