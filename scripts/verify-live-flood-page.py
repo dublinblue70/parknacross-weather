@@ -89,10 +89,48 @@ async def main():
                         record["boleany_check"] = {"level": level, "note": note, "passed": note.startswith("Observed ") and level.endswith(" m")}
                     except Exception as exc:
                         record["boleany_check"] = {"passed": False, "failure": str(exc)}
+                # Independently check the already published 20 m layers.
+                record["terrain_checks"] = {}
+                try:
+                    await page.locator("#terrainPublishedDetails > summary").click()
+                    for value in ("elevation", "slope", "depression", "accumulation", "concurrence"):
+                        await page.locator("#terrainLayer").select_option(value, timeout=10000)
+                        legend = await page.locator("#terrainLegend").inner_text()
+                        images = await page.locator("#floodMap .leaflet-image-layer").count()
+                        record["terrain_checks"][value] = {"legend": legend, "overlay_count": images, "passed": images > 0 and "No valid cells" not in legend}
+                    await page.locator("#terrainLayer").select_option("elevation")
+                    await page.locator("#terrainPublishedDetails > summary").click()
+                except Exception as exc:
+                    record["terrain_checks"]["failure"] = {"passed": False, "error": str(exc)}
+                if name == "desktop" and record["map_initialized"]:
+                    record["environment_checks"] = {}
+                    for control, status in (("envSoil", "envSoilStatus"), ("envPermeability", "envPermeabilityStatus"), ("envLand", "envLandStatus")):
+                        try:
+                            await page.locator("#" + control).evaluate("el => el.closest('details').open = true")
+                            await page.locator("#" + control).check(timeout=5000)
+                            await page.wait_for_function(
+                                """id => { const t=document.getElementById(id).textContent; return !/^(Off|Loading|Requesting)/.test(t); }""",
+                                arg=status, timeout=24000)
+                            await page.wait_for_timeout(1000)
+                            detail = await page.locator("#"+status).inner_text()
+                            record["environment_checks"][control] = {"status": detail, "passed": "features intersecting" in detail or "Image received" in detail, "coverage_verified": False}
+                        except Exception as exc:
+                            record["environment_checks"][control] = {"passed": False, "failure": str(exc)}
+                        finally:
+                            if await page.locator("#"+control).is_checked():
+                                await page.locator("#"+control).uncheck(timeout=5000)
+                    await page.locator("#envSoil").evaluate("el => el.closest('details').open = false")
+                    # Private recorder check is non-persistent; do not capture device GPS.
+                    await page.locator("#fieldUseCentre").evaluate("el => el.closest('details').open = true")
+                    await page.locator("#fieldUseCentre").click()
+                    record["field_map_centre_check"] = bool(await page.locator("#fieldLat").input_value() and await page.locator("#fieldLon").input_value())
+                    await page.locator("#fieldUseCentre").evaluate("el => el.closest('details').open = false")
                 record["passed"] = bool(record["map_initialized"] and record["basemap_tiles_loaded"] and
                                         not record["horizontal_overflow"] and not errors and
-                                        record["title"] == "Flood & Terrain" and
+                                        record["title"] == "Environmental GIS" and
                                         record["advanced_collapsed"] and record["extra_rain_collapsed"] and
+                                        len(record["terrain_checks"]) == 5 and all(c.get("passed") for c in record["terrain_checks"].values()) and
+                                        all(c.get("passed") for c in record.get("environment_checks", {}).values()) and record.get("field_map_centre_check", True) and
                                         all(c.get("passed") for c in record.get("layer_checks", {}).values()) and
                                         record.get("topographic_check", {"passed": True}).get("passed") and
                                         record.get("boleany_check", {"passed": True}).get("passed"))
