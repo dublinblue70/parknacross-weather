@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "sampled_at": "2026-12-01T08:29:12.929055+00:00",
+  "station_day": "2026-11-30",
+  "daily_rain_mm": null,
+  "antecedent_7_completed_days_mm": null,
+  "antecedent_days_with_data": 0,
+  "rain_events_status": "available",
+  "rain_events": [],
+  "event_filter": "total >= 10 mm or peak rate >= 10 mm/h; research only; overlapping 2-day windows; not exhaustive",
+  "cahore": {
+    "status": "observed",
+    "observed_at": "2026-12-01T08:00:00+00:00",
+    "water_level_m": 1.853,
+    "datum": "local staff gauge zero",
+    "source": "OPW Cahore Pier 11061"
+  },
+  "boleany": {
+    "status": "unavailable",
+    "source": "OPW Boleany 11001"
+  },
+  "warnings": {
+    "status": "feed_observed",
+    "checked_at": "2026-12-01T08:29:13.816000+00:00",
+    "items": [],
+    "scope": "Worker warning feed labelled Wexford; geographic applicability not independently verified"
+  },
+  "limitations": "Once-daily snapshot. Gauge values have different timestamps and datums; not event peaks. Rainfall totals are provisional and gaps may exist. No verified flooding inferred."
+}
