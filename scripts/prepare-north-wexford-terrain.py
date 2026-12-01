@@ -42,12 +42,18 @@ def acquire(args):
     import requests
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    inventory = {"bbox_wgs84": BBOX, "scope": "North Wexford coastal pilot, not entire catchments",
+    bbox = (-6.52, 52.51, -6.12, 52.78) if args.scope == "regional" else BBOX
+    if args.scope == "regional" and args.download:
+        raise ValueError("Regional inventory is catalogue-only until coverage and licences are reviewed")
+    catalogues = dict(CATALOGUES)
+    if args.scope == "regional":
+        catalogues["TII 2010–11 corridor survey"] = "https://gsi.geodata.gov.ie/server/rest/services/Lidar/IE_GSI_LiDAR_Coverage_TII_IE26_ITM/FeatureServer/0/query"
+    inventory = {"bbox_wgs84": bbox, "scope": "Gorey and inland regional screening envelope, not delineated catchments" if args.scope == "regional" else "North Wexford coastal pilot, not entire catchments",
                  "status": "unreviewed candidates", "catalogues": {}, "candidates": []}
     by_url = {}
-    for survey, endpoint in CATALOGUES.items():
+    for survey, endpoint in catalogues.items():
         try:
-            q = dict(f="json", where="1=1", geometry=",".join(map(str, BBOX)),
+            q = dict(f="json", where="1=1", geometry=",".join(map(str, bbox)),
                      geometryType="esriGeometryEnvelope", inSR=4326,
                      spatialRel="esriSpatialRelIntersects", outFields="*",
                      returnGeometry="false", resultRecordCount=1000)
@@ -205,6 +211,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     a = sub.add_parser("acquire")
     a.add_argument("--out", default="terrain-candidates")
+    a.add_argument("--scope", choices=("pilot","regional"), default="pilot")
     a.add_argument("--download", action="store_true")
     a.add_argument("--limit", type=int, choices=range(1, 25), default=12)
     p = sub.add_parser("prepare")
