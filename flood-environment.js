@@ -15,8 +15,8 @@ const cache=new Map();
 const normalize=v=>String(v??"").trim().toLowerCase();
 function drainageColor(v){
  const t=normalize(v);
- if(/^(poor|poorly drained|poorly|p)$/.test(t))return "#557fc1";
- if(/^(well|well drained|w)$/.test(t))return "#82bc67";
+ if(/^(poor|poorly drained|poorly|p|wet)$/.test(t))return "#557fc1";
+ if(/^(well|well drained|w|dry)$/.test(t))return "#82bc67";
  return "#858b92";
 }
 function permeabilityColor(v){return ({low:"#2455a8",moderate:"#e8c34b",high:"#71b85b"})[normalize(v)]||"#858b92";}
