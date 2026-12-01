@@ -1,0 +1,29 @@
+name: Daily environmental archive
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: environmental-archive
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/archive-environment.py
+      - name: Commit public observation records only
+        run: |
+          git add environment-archive/
+          git diff --cached --quiet && exit 0
+          git config user.name "Parknacross environmental archive"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Archive daily public environmental observations"
+          git push origin HEAD:main
