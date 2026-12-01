@@ -27,8 +27,8 @@ async def main():
                 await page.locator("#terrainPublishedStatus").wait_for(timeout=15000)
                 await page.wait_for_function(
                     """() => document.querySelector('#terrainPublishedStatus')?.textContent &&
-                    !/Checking/.test(document.querySelector('#terrainPublishedStatus').textContent)""",
-                    timeout=30000)
+                    !/^(Checking|Loading|Rendering)/.test(document.querySelector('#terrainPublishedStatus').textContent)""",
+                    timeout=75000)
                 record["terrain_status"] = await page.locator("#terrainPublishedStatus").inner_text()
                 record["map_initialized"] = await page.locator("#floodMap").evaluate(
                     "el => el.classList.contains('leaflet-container')")
@@ -100,6 +100,12 @@ async def main():
                         await page.wait_for_function(
                             """r => document.querySelector('#terrainPublishedStatus').textContent.includes('· '+r+' m grid') &&
                             !document.querySelector('#terrainPublishedLoad').disabled""",arg=resolution,timeout=30000)
+                        if grid == "5m":
+                            await page.locator("#terrainPublishedLoad").click()
+                            await page.wait_for_function(
+                                """() => document.querySelector('#terrainPublishedFeedback').textContent.includes('5 m Parknacross loaded') && !document.querySelector('#terrainPublishedLoad').disabled""",
+                                timeout=75000)
+                            record["five_m_reload_passed"] = True
                         for value in ("elevation","slope","depression","accumulation","concurrence"):
                             await page.locator("#terrainLayer").select_option(value,timeout=10000)
                             await page.wait_for_function(
@@ -141,7 +147,7 @@ async def main():
                                         not record["horizontal_overflow"] and not errors and
                                         record["title"] == "Environmental GIS" and
                                         record["advanced_collapsed"] and record["extra_rain_collapsed"] and
-                                        len(record["terrain_checks"]) == 10 and all(c.get("passed") for c in record["terrain_checks"].values()) and
+                                        record.get("five_m_reload_passed",False) and len(record["terrain_checks"]) == 10 and all(c.get("passed") for c in record["terrain_checks"].values()) and
                                         all(c.get("passed") for c in record.get("environment_checks", {}).values()) and record.get("field_map_centre_check", True) and
                                         all(c.get("passed") for c in record.get("layer_checks", {}).values()) and
                                         record.get("topographic_check", {"passed": True}).get("passed") and
