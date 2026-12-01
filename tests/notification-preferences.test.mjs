@@ -130,6 +130,7 @@ assert.equal(JSON.parse(adapter.getItem(key)).enabled,false,'a failed local writ
 adapter=await storageFixture(l,backup);
 assert.equal(JSON.parse(adapter.getItem(key)).enabled,false,'explicit off survives reload from IndexedDB');
 adapter.setItem(key,JSON.stringify({enabled:true,explicitlyDisabled:false,rainStart:true}));
+await new Promise(r=>setImmediate(r)); // IndexedDB read-before-write is asynchronous.
 const newOn=backup.get(key);l.set(key,oldOff);
 adapter=await storageFixture(l,backup);
 assert.equal(adapter.getItem(key),newOn,'a subsequent stale local opt-out cannot undo a new opt-in');
