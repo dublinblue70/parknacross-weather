@@ -58,9 +58,10 @@ async function toggleVector(s){
  l.bindPopup(n);
  }});
  s.label=data.features.length+" features intersecting the pilot · source scale 1:40,000";
+ window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:s.id==="envSoil"?"Soil":"Perm",ok:true}}));
  if(check.checked){s.layer.addTo(map);set(s.status,s.label);}
  else set(s.status,"Off");
- }catch(e){if(check.checked){check.checked=false;set(s.status,"Unavailable or incomplete: "+e.message+". See official source.");}else set(s.status,"Off");}
+ }catch(e){window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:s.id==="envSoil"?"Soil":"Perm",ok:false}}));if(check.checked){check.checked=false;set(s.status,"Unavailable or incomplete: "+e.message+". See official source.");}else set(s.status,"Off");}
  finally{s.pending=false;}
 }
 function selectPoint(ll){
