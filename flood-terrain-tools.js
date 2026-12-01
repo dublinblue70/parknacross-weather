@@ -103,6 +103,7 @@ async function loadPublished(){
  const surveyDates=[...new Set(m.sources.map(source=>String(source.capture_date||"Unknown")).filter(Boolean))].join(", ");
  set("terrainPublishedStatus","North Wexford coastal pilot · "+g.dx+" m grid · survey "+surveyDates+" · "+(100*count/n).toFixed(1)+"% grid coverage (including sea). Experimental terrain, not flood risk.");
  set("terrainPublishedAttribution","Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. Source NoData preserved; no independent water-body mask or field validation. Survey heights are not current measurements.");
+ window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:detailed?"5":"20",ok:true}}));
  // Public terrain is loaded automatically, but research controls remain collapsed.
  }catch(e){if(token===request){if(loaded){$("terrainPublishedGrid").value=previousChoice;set("terrainPublishedStatus",previousStatus);set("terrainStatus",(e.message||"Selected dataset unavailable")+". Previous layer retained.");}else set("terrainPublishedStatus",(e.message||"Published terrain unavailable")+". Manual import remains available.");}}
  finally{clearTimeout(timer);if(button)button.disabled=false;}
