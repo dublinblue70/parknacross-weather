@@ -19,6 +19,7 @@ jobs:
       - run: node tests/notification-preferences.test.mjs
       - run: node tests/notification-terrain-stability.test.mjs
       - run: node tests/terrain-catchment.test.mjs
+      - run: node tests/flood-rain-research.test.mjs
       - run: node release-check.mjs
       - run: python3 scripts/validate-terrain-survey.py terrain-survey-validation-template.csv --grid 5m
   browser-persistence:
