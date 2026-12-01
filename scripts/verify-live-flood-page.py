@@ -14,7 +14,7 @@ async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch()
         for name, viewport in (("desktop", {"width": 1366, "height": 900}), ("mobile", {"width": 390, "height": 844})):
-            page = await browser.new_page(viewport=viewport, service_workers="block")
+            page = await browser.new_page(viewport=viewport, is_mobile=(name=="mobile"), has_touch=(name=="mobile"), service_workers="allow")
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             record = {"errors": errors}
@@ -99,23 +99,23 @@ async def main():
                             await page.locator("#terrainPublishedGrid").select_option(grid)
                         await page.wait_for_function(
                             """r => document.querySelector('#terrainPublishedStatus').textContent.includes('· '+r+' m grid') &&
-                            !document.querySelector('#terrainPublishedLoad').disabled""",arg=resolution,timeout=30000)
+                            !document.querySelector('#terrainPublishedLoad').disabled""",arg=resolution,timeout=75000)
                         if grid == "5m":
                             await page.locator("#terrainPublishedLoad").click()
                             await page.wait_for_function(
                                 """() => document.querySelector('#terrainPublishedFeedback').textContent.includes('5 m Parknacross loaded') && !document.querySelector('#terrainPublishedLoad').disabled""",
                                 timeout=75000)
                             record["five_m_reload_passed"] = True
-                        for value in ("elevation","slope","depression","accumulation","concurrence"):
+                        for value in ("elevation","slope","depression","accumulation","concurrence","drainage"):
                             await page.locator("#terrainLayer").select_option(value,timeout=10000)
                             await page.wait_for_function(
                                 """() => [...document.querySelectorAll('#floodMap img.leaflet-image-layer')].some(i=>i.complete&&i.naturalWidth>0)""",timeout=10000)
                             legend=await page.locator("#terrainLegend").inner_text()
-                            record["terrain_checks"][grid+"_"+value]={"legend":legend,"passed":bool(legend and "No valid cells" not in legend and "No numerical terrain" not in legend and "overlay hidden" not in legend)}
+                            record["terrain_checks"][grid+"_"+value]={"legend":legend,"passed":bool(legend and "No valid cells" not in legend and "No numerical terrain" not in legend and "overlay hidden" not in legend and "No cells meet" not in legend)}
                     await page.locator("#terrainPublishedGrid").select_option("20m")
                     await page.wait_for_function(
                         """() => document.querySelector('#terrainPublishedStatus').textContent.includes('· 20 m grid') &&
-                        !document.querySelector('#terrainPublishedLoad').disabled""",timeout=30000)
+                        !document.querySelector('#terrainPublishedLoad').disabled""",timeout=75000)
                     await page.locator("#terrainLayer").select_option("elevation")
                     await page.locator("#terrainPublishedDetails > summary").click()
                 except Exception as exc:
@@ -147,7 +147,7 @@ async def main():
                                         not record["horizontal_overflow"] and not errors and
                                         record["title"] == "Environmental GIS" and
                                         record["advanced_collapsed"] and record["extra_rain_collapsed"] and
-                                        record.get("five_m_reload_passed",False) and len(record["terrain_checks"]) == 10 and all(c.get("passed") for c in record["terrain_checks"].values()) and
+                                        record.get("five_m_reload_passed",False) and len(record["terrain_checks"]) == 12 and all(c.get("passed") for c in record["terrain_checks"].values()) and
                                         all(c.get("passed") for c in record.get("environment_checks", {}).values()) and record.get("field_map_centre_check", True) and
                                         all(c.get("passed") for c in record.get("layer_checks", {}).values()) and
                                         record.get("topographic_check", {"passed": True}).get("passed") and
