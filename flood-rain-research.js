@@ -12,13 +12,13 @@ function rainfallIndex(rows,today,k=.85){
  const valid=dates.filter(d=>values.has(d)&&!conflict.has(d));
  const complete=valid.length===14;
  const seven=dates.slice(0,7).every(d=>valid.includes(d))?dates.slice(0,7).reduce((a,d)=>a+values.get(d),0):null;
- return {coverage:valid.length,seven,api:complete?dates.reduce((s,d,i)=>s+values.get(d)*k**i,0):null};
+ return {coverage:valid.length,seven,api:complete?dates.reduce((s,d,i)=>s+values.get(d)*k**i,0):null,through:dates[0]};
 }
 function volume(mm,area){return finite(mm)&&finite(area)?mm*area/1000:null;}
 let rain=null,catchment=null;
 function render(){
  set("gisAntecedent",rain?.api==null?"Unavailable":rain.api.toFixed(1)+" mm weighted");
- set("gisAntecedentNote",rain?rain.coverage+"/14 completed days with archive values; daily coverage not independently verified.":"Open More rainfall & soil readings to load the existing archive.");
+ set("gisAntecedentNote",rain?rain.coverage+"/14 completed days through "+rain.through+"; daily coverage not independently verified.":"Open More rainfall & soil readings to load the existing archive.");
  set("gisRainCatchment",catchment? (catchment.area/10000).toFixed(2)+" ha":"No outlet selected");
  const v=volume(rain?.seven,catchment?.area);
  set("gisRainVolume",v==null?"Unavailable":v.toLocaleString("en-IE",{maximumFractionDigits:0})+" m³");
@@ -27,7 +27,7 @@ function render(){
 window.addEventListener("parknacross:gis-daily",e=>{rain=rainfallIndex(e.detail?.days,day(Date.now()));render();});
 window.addEventListener("parknacross:gis-catchment",e=>{catchment=e.detail?.area>0?e.detail:null;render();});
 document.addEventListener("DOMContentLoaded",()=>{
- $("gisRainContextLoad")?.addEventListener("click",()=>{const el=$("floodExtraRain");if(el){el.open=true;el.scrollIntoView({block:"nearest"});}set("gisAntecedentNote","Using the existing rainfall archive; results appear when loaded.");});
+ $("gisRainContextLoad")?.addEventListener("click",()=>{const el=$("floodExtraRain");if(el){el.open=true;}if(!rain)set("gisAntecedentNote","Using the existing rainfall archive; results appear when loaded.");});
  const sources=[["Station rainfall","floodRate","floodRateNote"],["Station garden soil","floodSoil","floodSoilNote"],["Cahore Pier","cahoreWaterLevel","cahoreWaterUpdated"],["Wexford warnings","floodWarningStatus"],["Boleany","floodRiverLevel","floodRiverNote"],["Terrain","terrainPublishedStatus"],["Soil drainage","envSoilStatus"],["Permeability","envPermeabilityStatus"],["Land cover","envLandStatus"],["Public archive","envDailyStatus"]];
  let opened=false;function health(){
  const body=$("gisSourceHealthRows");if(!body)return;body.replaceChildren();
