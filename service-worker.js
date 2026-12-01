@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-265-20261201-gis-project";
+const CACHE_NAME = "parknacross-v38-4-265-20261201-gis-quality";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
@@ -62,6 +62,7 @@ const STATIC_ASSETS = [
   "./flood-environment.js",
   "./flood-field-events.js",
   "./flood-public-archive.js",
+  "./flood-gis-quality.js",
   "./environmental-gis-project.html",
   "./flood-field-survey.csv",
   "./cahore-waterlevel.css",
