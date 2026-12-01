@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-266-20261201-notification-backup";
+const CACHE_NAME = "parknacross-v38-4-267-20261201-terrain-reload";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
