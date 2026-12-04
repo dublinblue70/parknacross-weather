@@ -2,11 +2,11 @@
   "version": 1,
   "sampled_at": "2026-12-03T09:05:15.147269+00:00",
   "station_day": "2026-12-02",
-  "daily_rain_mm": null,
-  "daily_status": "unavailable",
-  "daily_source": null,
-  "antecedent_7_completed_days_mm": null,
-  "antecedent_days_with_data": 0,
+  "daily_rain_mm": 0.0,
+  "daily_status": "observed",
+  "daily_source": "https://parknacross-weather.dave-s-carter.workers.dev",
+  "antecedent_7_completed_days_mm": 29.9,
+  "antecedent_days_with_data": 7,
   "rain_events_status": "available",
   "rain_events": [],
   "event_filter": "total >= 10 mm or peak rate >= 10 mm/h; research only; overlapping 2-day windows; not exhaustive",
@@ -30,5 +30,6 @@
     "items": [],
     "scope": "Worker warning feed labelled Wexford; geographic applicability not independently verified"
   },
-  "limitations": "Once-daily snapshot. Gauge values have different timestamps and datums; not event peaks. Rainfall totals are provisional and gaps may exist. No verified flooding inferred."
+  "limitations": "Once-daily snapshot. Gauge values have different timestamps and datums; not event peaks. Rainfall totals are provisional and gaps may exist. No verified flooding inferred.",
+  "rainfall_recovered_at": "2026-12-04T15:58:39.738488+00:00"
 }
