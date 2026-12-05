@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-270-20261201-gis-integrated";
+const CACHE_NAME = "parknacross-v38-4-270-20261205-notification-consent";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",

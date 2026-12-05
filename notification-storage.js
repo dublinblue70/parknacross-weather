@@ -8,6 +8,7 @@
  const backupName='pw-notification-preferences-v1'; // Deliberately outside release-cache cleanup.
  const backupUrl=key=>new URL('/__pw_notification_backup__/'+encodeURIComponent(key),location.origin).href;
  let backupWrites=Promise.resolve();
+ const pendingTransactions=new Set();
  const diagnostic={indexedDB:'checking',cache:'checking'};
  const parse=raw=>{try{return JSON.parse(raw);}catch{return undefined;}};
  const valid=(raw,key)=>typeof raw==='string'&&(()=>{const v=parse(raw);return v===null?key===keys[1]:!!v&&typeof v==='object'&&!Array.isArray(v);})();
@@ -37,7 +38,9 @@
   if(database)try{
    const tx=database.transaction('preferences','readwrite'),store=tx.objectStore('preferences'),read=store.get(key);
    read.onsuccess=()=>{const selected=choose(key,value,read.result);if(selected!==read.result)store.put(selected,key);};
-   tx.onerror=()=>{};
+   // Track completed durable writes, rather than only scheduling a put.
+   const finished=new Promise(resolve=>{tx.oncomplete=tx.onabort=tx.onerror=resolve;});
+   pendingTransactions.add(finished);finished.then(()=>pendingTransactions.delete(finished));
   }catch{}
   // This cache stores only this browser's own preferences. It is not a
   // release asset and is never removed during a service worker update.
@@ -94,5 +97,6 @@
  });
  // Keep backup current when a different tab saves an explicit choice.
  window.addEventListener?.('storage',event=>{if(keys.includes(event.key)&&valid(event.newValue,event.key)){const selected=choose(event.key,event.newValue,memory.get(event.key));memory.set(event.key,selected);persist(event.key,selected);}});
- window.PWNotificationStorage={getItem,setItem,ready,wasRecovered:key=>recovered.has(key),diagnostics:()=>{const p=parse(getItem(keys[0])),b=parse(getItem(keys[1]));return {choice:p?.explicitlyDisabled?'off':p?.enabled||b?.active?'enabled':'not found',background:b?.active===true,local:local(keys[0])!==null,restored:recovered.has(keys[0]),savedAt:Number(p?.__pwSavedAt)||null,...diagnostic};}};
+ async function flush(){await ready;const jobs=[backupWrites,...pendingTransactions];await Promise.race([Promise.allSettled(jobs),new Promise(resolve=>setTimeout(resolve,2500))]);}
+ window.PWNotificationStorage={getItem,setItem,ready,flush,wasRecovered:key=>recovered.has(key),diagnostics:()=>{const p=parse(getItem(keys[0])),b=parse(getItem(keys[1]));return {choice:p?.explicitlyDisabled?'off':p?.enabled||b?.active?'enabled':'not found',background:b?.active===true,local:local(keys[0])!==null,restored:recovered.has(keys[0]),savedAt:Number(p?.__pwSavedAt)||null,consentAt:Number(p?.__pwConsentAt)||null,...diagnostic};}};
 })();

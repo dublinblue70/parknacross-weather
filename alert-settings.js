@@ -26,6 +26,7 @@
   let unsavedSettings = null;
   let settingsStorageError = false;
   let settingsRestorePending = Boolean(window.PWNotificationStorage?.ready);
+  let enableActionPending = false, renderedAction = null;
 
   const readJSON = (key, fallback) => {
     try {
@@ -58,7 +59,7 @@
   function refreshSaveStatus() {
     const diagnostic = document.getElementById('alertsPersistenceDetails');
     const storage = window.PWNotificationStorage?.diagnostics?.();
-    if (diagnostic && storage) diagnostic.textContent = settingsRestorePending ? 'Checking device backups…' : `Saved choice: ${storage.choice} · local record: ${storage.local?'present':'missing'} · IndexedDB: ${storage.indexedDB} · independent cache: ${storage.cache} · ${storage.restored?'recovered from backup':'no recovery needed'}${storage.savedAt?' · last saved '+new Date(storage.savedAt).toLocaleString('en-IE'):''}. Backup availability is not proof of push delivery.`;
+    if (diagnostic && storage) diagnostic.textContent = settingsRestorePending ? 'Checking device backups…' : `Saved choice: ${storage.choice} · local record: ${storage.local?'present':'missing'} · IndexedDB: ${storage.indexedDB} · independent cache: ${storage.cache} · ${storage.restored?'recovered from backup':'no recovery needed'}${storage.consentAt?' · last enable/off choice '+new Date(storage.consentAt).toLocaleString('en-IE'):''} · browser permission: ${"Notification" in window ? Notification.permission : "unsupported"} · background choice: ${storage.background?"enabled":"not enabled"}${storage.savedAt?' · last saved '+new Date(storage.savedAt).toLocaleString('en-IE'):''}. Backup availability is not proof of push delivery.`;
     const overview = document.getElementById("alertsOverview");
     if (overview) {
       const selected = loadSettings();
@@ -377,12 +378,14 @@
 
     const button = document.getElementById("alertsEnableButton");
     if (button) {
-      if (settingsRestorePending) {
+      if (settingsRestorePending || enableActionPending) {
+        renderedAction = null;
         button.disabled = true;
-        button.textContent = "Restoring notification settings…";
+        button.textContent = enableActionPending ? "Saving notification choice…" : "Restoring notification settings…";
       } else {
         button.disabled = false;
         const selected = settings.enabled===true;
+        renderedAction = selected ? (canNotify() ? "disable" : "permission") : "enable";
         button.textContent = selected ? (canNotify() ? "Turn off notifications" : "Check notification permission") : "Enable notifications";
         button.setAttribute("aria-pressed", String(selected));
       }
@@ -392,27 +395,30 @@
   function bindUI() {
     const button = document.getElementById("alertsEnableButton");
     button?.addEventListener("click", async () => {
-      if (settingsRestorePending || button.disabled) return;
-      if (!("Notification" in window)) {
-        refreshUI();
-        return;
-      }
-      const settings = loadSettings();
-      if (settings.enabled && canNotify()) {
-        saveSettings({ enabled: false, explicitlyDisabled: true });
-        refreshUI();
-        return;
-      }
-
-      let permission = Notification.permission;
-      if (permission === "default") permission = await Notification.requestPermission();
-      if(permission === "granted") {
-        saveSettings({ enabled: true, explicitlyDisabled: false });
-        // Request protection against automatic storage eviction where supported.
-        try { Promise.resolve(navigator.storage?.persist?.()).catch(() => {}); } catch (_) {}
-      }
-       // Permission failure never erases a previously saved opt-in.
+      if (settingsRestorePending || enableActionPending || button.disabled) return;
+      if (!("Notification" in window)) { refreshUI(); return; }
+      // Act on the label the visitor actually saw, not a preference that
+      // changed in another tab or during asynchronous backup restoration.
+      const action = renderedAction;
+      if (!action) return;
+      enableActionPending = true;
       refreshUI();
+      try {
+        if (action === "disable") {
+          if (!loadSettings().enabled || !canNotify()) return;
+          if (typeof window.confirm !== "function" || !window.confirm("Turn off weather notifications on this device, including background alerts?")) return;
+          saveSettings({ enabled: false, explicitlyDisabled: true });
+        } else {
+          let permission = Notification.permission;
+          if (permission === "default") permission = await Notification.requestPermission();
+          if (permission === "granted") {
+            saveSettings({ enabled: true, explicitlyDisabled: false });
+            try { Promise.resolve(navigator.storage?.persist?.()).catch(() => {}); } catch (_) {}
+          }
+        }
+        // Keep the control locked until backup writes settle.
+        await window.PWNotificationStorage?.flush?.();
+      } finally { enableActionPending = false; refreshUI(); }
     });
 
     const mapping = {

@@ -66,7 +66,7 @@ const node=id=>{
  if(!nodes.has(id))nodes.set(id,{textContent:'',checked:false,value:'',setAttribute(key,value){this[key]=value;},addEventListener(event,fn){this[event]=fn;}});
  return nodes.get(id);
 };
-const window={Notification:{permission:'denied'},addEventListener() {},dispatchEvent(){}};
+const window={confirm:()=>true,Notification:{permission:'denied'},addEventListener() {},dispatchEvent(){}};
 const alertCtx={window,document:{getElementById:node,addEventListener(){}},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},Notification:window.Notification,Date,Intl,Number,Math,Set,console};
 vm.createContext(alertCtx);vm.runInContext(source('alert-settings.js'),alertCtx);
 window.PWAlerts.saveSettings({enabled:true,explicitlyDisabled:false,rainStart:true});

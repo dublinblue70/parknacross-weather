@@ -3,7 +3,7 @@ const alerts=fs.readFileSync(new URL('../alert-settings.js',import.meta.url),'ut
 class Node{constructor(){this.checked=false;this.value='';this.textContent='';this.events={};this.children=[];}addEventListener(n,f){(this.events[n]??=[]).push(f)}setAttribute(){}append(n){this.children.push(n)}replaceChildren(){this.children=[]}async fire(type){for(const f of this.events[type]||[])await f({target:this});}}
 function fixture(store=new Map()){
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);},events={},docEvents={};let blocked=false,permission='granted',requestPermission=async()=>permission;
- const Notification={get permission(){return permission;},requestPermission:()=>requestPermission()},window={Notification,PushManager:class{},addEventListener(n,f){(events[n]??=[]).push(f)},dispatchEvent(e){for(const f of events[e.type]||[])f(e)}};
+ const Notification={get permission(){return permission;},requestPermission:()=>requestPermission()},window={confirm:()=>false,Notification,PushManager:class{},addEventListener(n,f){(events[n]??=[]).push(f)},dispatchEvent(e){for(const f of events[e.type]||[])f(e)}};
  const context={window,Notification,document:{getElementById:get,addEventListener(n,f){(docEvents[n]??=[]).push(f)},createElement:()=>new Node(),createTextNode:text=>({textContent:text})},localStorage:{getItem:k=>{if(blocked)throw Error('storage blocked');return store.get(k)??null;},setItem:(k,v)=>{if(blocked)throw Error('storage blocked');store.set(k,v);}},navigator:{},Date,Intl,console,CustomEvent:class{constructor(type,opts){this.type=type;this.detail=opts?.detail}},Number,Math,Object,JSON,Set,String,Promise,AbortSignal,Uint8Array,atob};
  vm.createContext(context);vm.runInContext(alerts,context);
  return {context,window,nodes,get,store,docEvents,setBlocked:v=>blocked=v,setPermission:v=>permission=v,setPermissionRequest:f=>requestPermission=f,async choose(id,value){const n=get(id);if(typeof value==='boolean')n.checked=value;else n.value=String(value);await n.fire('change');}};
@@ -156,3 +156,18 @@ for(const [localChoice,backupChoice,expected] of [
  assert.equal(JSON.parse(legacy.getItem(key)).enabled,expected,'legacy migration respects actual local consent');
 }
 console.log('PASS: migration of legacy consent preserves explicit local choices in either direction.');
+
+ // Regression: a second tap cannot turn newly enabled alerts off without a
+ // separate confirmed opt-out, and a stale rendered label cannot flip consent.
+ const tap=fixture();
+ await tap.get('alertsEnableButton').fire('click');
+ await tap.get('alertsEnableButton').fire('click');
+ assert.equal(tap.window.PWAlerts.loadSettings().enabled,true);
+ tap.window.confirm=()=>true;
+ await tap.get('alertsEnableButton').fire('click');
+ assert.equal(tap.window.PWAlerts.loadSettings().explicitlyDisabled,true);
+ const stale=fixture();
+ stale.window.PWAlerts.saveSettings({enabled:true});
+ await stale.get('alertsEnableButton').fire('click');
+ assert.equal(stale.window.PWAlerts.loadSettings().enabled,true);
+ console.log('PASS: repeated taps and stale enable labels cannot cause an accidental opt-out; confirmed off remains available.');
