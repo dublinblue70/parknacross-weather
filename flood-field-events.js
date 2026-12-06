@@ -192,7 +192,7 @@ function attach(m){
  $("fieldUseCentre").addEventListener("click",()=>{const p=map.getCenter();setPosition(p.lat,p.lng,null,"Map centre");});
  $("fieldForm").addEventListener("submit",saveField);
  $("fieldBackupSave").addEventListener("click",exportBackup);
- $("fieldBackupRestore").addEventListener("click",importBackup);
+ $("fieldBackupRestore")?.addEventListener("click",importBackup);
  $("fieldExport").addEventListener("click",()=>download("parknacross-field-survey.csv",csv(observations,["observation_id","observed_at_utc","latitude","longitude","gps_accuracy_m","location_method","feature_type","water_presence","estimated_depth_cm","site_id","recent_rain_context","public_access","notes","photo_reference","verification_status"]),"text/csv;charset=utf-8"));
  $("fieldExportGeo").addEventListener("click",()=>download("parknacross-field-survey.geojson",JSON.stringify({type:"FeatureCollection",features:observations.map(observationFeature)},null,2),"application/geo+json"));
  renderField();renderSnapshots();
