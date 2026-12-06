@@ -40,12 +40,16 @@ async def main():
                 record["horizontal_overflow"] = await page.evaluate(
                     "() => document.documentElement.scrollWidth > window.innerWidth + 2")
                 record["title"] = await page.locator("h1").inner_text()
+                record["no_file_imports"] = await page.locator('main input[type="file"]').count() == 0
+                record["map_first"] = await page.locator("#floodMap").evaluate("el => Boolean(el.compareDocumentPosition(document.getElementById('floodObsHeading')) & Node.DOCUMENT_POSITION_FOLLOWING)")
+                record["primary_controls_visible"] = all([await page.locator("#"+key).is_visible() for key in ("terrainPublishedGrid","terrainLayer","floodBase")])
                 record["advanced_collapsed"] = not await page.locator("#terrainPublishedDetails").evaluate("el => el.open")
                 record["extra_rain_collapsed"] = not await page.locator("#floodExtraRain").evaluate("el => el.open")
                 # Test the optional services once, on desktop, to avoid duplicate traffic.
                 # Successful images establish transport, not geographical data coverage.
                 if name == "desktop" and record["map_initialized"]:
                     record["layer_checks"] = {}
+                    await page.locator("#floodRivers").evaluate("el => {for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;}")
                     for control in ("floodRivers", "floodCatchments", "floodLidar", "floodHistory"):
                         result = {}
                         record["layer_checks"][control] = result
@@ -80,6 +84,7 @@ async def main():
                     finally:
                         await page.locator("#floodBase").select_option("street")
                     try:
+                        await page.locator("#floodRiverRefresh").evaluate("el => el.closest('details').open=true")
                         await page.locator("#floodRiverRefresh").click(timeout=5000)
                         await page.wait_for_function(
                             """() => !/Checking OPW/.test(document.querySelector('#floodRiverNote').textContent)""",
@@ -103,7 +108,7 @@ async def main():
                         if grid == "5m":
                             await page.locator("#terrainPublishedLoad").click()
                             await page.wait_for_function(
-                                """() => document.querySelector('#terrainPublishedFeedback').textContent.includes('5 m Parknacross loaded') && !document.querySelector('#terrainPublishedLoad').disabled""",
+                                """() => document.querySelector('#terrainPublishedStatus').textContent.includes('5 m Parknacross loaded') && !document.querySelector('#terrainPublishedLoad').disabled""",
                                 timeout=75000)
                             record["five_m_reload_passed"] = True
                         for value in ("elevation","slope","depression","accumulation","concurrence","drainage"):
@@ -124,7 +129,7 @@ async def main():
                     record["environment_checks"] = {}
                     for control, status in (("envSoil", "envSoilStatus"), ("envPermeability", "envPermeabilityStatus"), ("envLand", "envLandStatus")):
                         try:
-                            await page.locator("#" + control).evaluate("el => el.closest('details').open = true")
+                            await page.locator("#" + control).evaluate("el => {for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;}")
                             await page.locator("#" + control).check(timeout=5000)
                             await page.wait_for_function(
                                 """id => { const t=document.getElementById(id).textContent; return !/^(Off|Loading|Requesting)/.test(t); }""",
@@ -139,13 +144,13 @@ async def main():
                                 await page.locator("#"+control).uncheck(timeout=5000)
                     await page.locator("#envSoil").evaluate("el => el.closest('details').open = false")
                     # Private recorder check is non-persistent; do not capture device GPS.
-                    await page.locator("#fieldUseCentre").evaluate("el => el.closest('details').open = true")
+                    await page.locator("#fieldUseCentre").evaluate("el => {for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;}")
                     await page.locator("#fieldUseCentre").click()
                     record["field_map_centre_check"] = bool(await page.locator("#fieldLat").input_value() and await page.locator("#fieldLon").input_value())
                     await page.locator("#fieldUseCentre").evaluate("el => el.closest('details').open = false")
                 record["passed"] = bool(record["map_initialized"] and record["basemap_tiles_loaded"] and
                                         not record["horizontal_overflow"] and not errors and
-                                        record["title"] == "Environmental GIS" and
+                                        record["title"] == "Environmental GIS" and record["no_file_imports"] and record["map_first"] and record["primary_controls_visible"] and
                                         record["advanced_collapsed"] and record["extra_rain_collapsed"] and
                                         record.get("five_m_reload_passed",False) and len(record["terrain_checks"]) == 12 and all(c.get("passed") for c in record["terrain_checks"].values()) and
                                         all(c.get("passed") for c in record.get("environment_checks", {}).values()) and record.get("field_map_centre_check", True) and
