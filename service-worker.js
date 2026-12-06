@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-270-20261205-notification-consent";
+const CACHE_NAME = "parknacross-v38-4-270-20261206-simple-gis";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
@@ -64,7 +64,6 @@ const STATIC_ASSETS = [
   "./flood-field-events.js",
   "./flood-public-archive.js",
   "./flood-gis-quality.js",
-  "./flood-private-research.js",
   "./gis-field-sampling-plan.csv",
   "./gis-historical-evidence-schema.json",
   "./environmental-gis-project.html",
