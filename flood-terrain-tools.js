@@ -14,11 +14,11 @@ function toLL(x,y){const [lon,lat]=transformer().inverse([x,y]);return L.latLng(
 function clearProfile(){first=null;if(profileLine)profileLine.remove();profileLine=null;$("terrainProfileChart").replaceChildren();set("terrainProfileNote","Choose profile mode and click two map points.");}
 function clear(){
  grid=null;analysis=null;loaded=false;activePublishedChoice=null;renderLookup=null;catchment=null;routing=null;window.dispatchEvent(new CustomEvent("parknacross:gis-catchment",{detail:null}));set("terrainCatchmentStatus","Select an outlet on the map after loading terrain.");if(overlay)overlay.remove();overlay=null;clearProfile();
- for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear","terrainVisible"])$(id).disabled=true;
+ for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainVisible"])$(id).disabled=true;
  $("terrainVisible").checked=false;
  if($("terrainDownloadRaster"))$("terrainDownloadRaster").disabled=true;
  if($("terrainDataManifest"))$("terrainDataManifest").hidden=true;
- set("terrainLegend","No numerical terrain layer loaded.");set("terrainReadout","Load a DTM to inspect map values.");
+ set("terrainLegend","No numerical terrain layer loaded.");set("terrainReadout","Click the map to inspect terrain once it has loaded.");
 }
 async function tiff(file){
  const mod=await import("https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm");
@@ -36,7 +36,7 @@ function activate(g,a,description,{fit=false}={}){
  const bounds=L.latLngBounds(corners);
  if(!bounds.intersects(L.latLngBounds([52.35,-6.65],[52.95,-5.95])))throw Error("Raster does not intersect the North Wexford study area.");
  grid=g;analysis=a;grid.bounds=bounds;loaded=true;
- for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainClear","terrainVisible"])$(id).disabled=false;
+ for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainVisible"])$(id).disabled=false;
  $("terrainVisible").checked=true;
  $("terrainLayer").value="elevation";$("terrainMode").value="inspect";mode="inspect";
  set("terrainStatus",description);
@@ -59,7 +59,7 @@ async function load(){
  finally{if(token===request){$("terrainLoad").disabled=false;$("terrainPublishedLoad").disabled=false;}}
 }
 async function loadPublished(){
- if($("terrainLoad").disabled)return;
+ if($("terrainLoad")?.disabled)return;
  const token=++request;
  const choice=$("terrainPublishedGrid")?.value||"20m";
  const catalogue={"20m":{label:"20 m regional",file:"manifest.json",id:"20"},"5m":{label:"5 m Parknacross",file:"manifest-5m.json",id:"5"},"5m-north":{label:"5 m Courtown north",file:"manifest-courtown-north.json",id:"North"},"5m-south":{label:"5 m Poulshone south",file:"manifest-poulshone-south.json",id:"South"}};
@@ -231,13 +231,13 @@ function downloadRaster(){
 }
 function attach(m){
  if(map)return;map=m;
- $("terrainCoverage").addEventListener("click",findCoverage);
+ $("terrainCoverage")?.addEventListener("click",findCoverage);
  $("terrainPublishedLoad").addEventListener("click",loadPublished);
  $("terrainPublishedGrid").addEventListener("change",loadPublished);
  $("terrainDownloadRaster").addEventListener("click",downloadRaster);
  loadPublished();
- $("terrainLoad").addEventListener("click",load);
- $("terrainClear").addEventListener("click",()=>{request++;publishedController?.abort();publishedController=null;clear();$("terrainLoad").disabled=false;$("terrainFile").value="";$("terrainPublishedLoad").disabled=false;set("terrainStatus","No terrain data loaded.");publishedStatus("Terrain cleared. Reload the published dataset if available.");});
+ $("terrainLoad")?.addEventListener("click",load);
+ $("terrainClear")?.addEventListener("click",()=>{request++;publishedController?.abort();publishedController=null;clear();$("terrainLoad").disabled=false;$("terrainFile").value="";$("terrainPublishedLoad").disabled=false;set("terrainStatus","No terrain data loaded.");publishedStatus("Terrain cleared. Reload the published dataset if available.");});
  $("terrainLayer").addEventListener("change",draw);
  $("terrainVisible").addEventListener("change",draw);
  for(const id of ["terrainSlopeMax","terrainDepthMin","terrainAreaMin"])$(id).addEventListener("change",()=>{if(["concurrence","drainage"].includes($("terrainLayer").value))draw();});
