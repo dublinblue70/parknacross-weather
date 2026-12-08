@@ -88,23 +88,6 @@
       .storage-summary { grid-template-columns: 1fr; }
       .storage-meter-copy { flex-direction: column; gap: 3px; }
     }
-
-    .mobile-weather-apps { margin: 0 0 28px; }
-    .mobile-weather-apps > h2 { margin: 0 0 5px; font-size: 1.15rem; }
-    .mobile-weather-apps > .source-note { margin: 0 0 12px; color: var(--muted); }
-    .mobile-weather-app-card {
-      max-width: 580px; padding: 16px; border: 1px solid rgba(174,210,232,.22);
-      border-radius: 14px; background: rgba(174,210,232,.025);
-    }
-    .mobile-weather-app-header { display: flex; align-items: center; gap: 14px; }
-    .mobile-weather-app-header h3 { margin: 0; font-size: 1.08rem; line-height: 1.3; }
-    .mobile-weather-app-header small { display: block; color: var(--muted); }
-    .mobile-weather-app-card p { margin: 12px 0; line-height: 1.5; }
-    .mobile-weather-app-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
-    .mobile-weather-app-actions button { min-height: 44px; cursor: pointer; }
-    .mobile-weather-app-actions a { display: inline-flex; align-items: center; min-height: 44px; }
-    #mobileWeatherCopyStatus { color: var(--muted); font-size: .84rem; }
-    #mobileWeatherCopyStatus:empty { display: none; }
   </style>
 <link rel="stylesheet" href="site-help.css?v=20261008-v38-4-170"><link rel="stylesheet" href="explore-weather.css?v=20261008-v38-4-170"><script src="visibility-refresh.js?v=20261008-v38-4-170"></script><link rel="stylesheet" href="website-usability.css?v=20261008-v38-4-170"><script src="site-request.js?v=20261027-v38-4-232"></script><script src="weather-warnings.js?v=20261027-v38-4-232"></script><link rel="stylesheet" href="visitor-tools.css?v=20261010-v38-4-193"><script src="background-alerts.js?v=20261027-persistence" defer></script><link rel="stylesheet" href="station-page.css?v=20261109-network-grid"><link rel="stylesheet" href="review-ui.css?v=20261101-platform-review"><link rel="stylesheet" href="site-polish.css?v=20261106-v38-4-248-audit">
 <script src="site-polish.js?v=20261113-sensor-language" defer></script>
@@ -245,26 +228,6 @@
         </article>
       </div>
     </section>
-
-    <section class="mobile-weather-apps" aria-labelledby="mobileWeatherAppsHeading">
-      <h2 id="mobileWeatherAppsHeading">Mobile Weather Apps</h2>
-      <p class="source-note">Alternative ways to view our observations, not additional upload networks.</p>
-      <article class="mobile-weather-app-card" aria-labelledby="weatherStationCollectionTitle">
-        <div class="mobile-weather-app-header">
-          <span class="station-network-brand" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M10 18.5h4M9 10.5h6m-5-3 2-2 2 2"/></svg>
-          </span>
-          <div><h3 id="weatherStationCollectionTitle">Weather Station Collection</h3><small>Android · via Weather Underground</small></div>
-        </div>
-        <p>View current Parknacross Weather observations, historical measurements and local forecasts. Add a Weather Underground station using the ID below and your own Weather Underground API key.</p>
-        <div class="mobile-weather-app-actions">
-          <span>Station ID: <strong id="mobileWeatherStationId">IARDAM6</strong></span>
-          <button type="button" id="mobileWeatherCopyId" aria-label="Copy Weather Underground station ID">Copy ID</button>
-          <a href="https://play.google.com/store/apps/details?id=com.nlacicell.weatherstationcollection" target="_blank" rel="noopener noreferrer" aria-label="Weather Station Collection on Google Play (opens in a new tab)">Google Play ↗</a>
-        </div>
-        <p id="mobileWeatherCopyStatus" role="status" aria-live="polite"></p>
-      </article>
-    </section>
   </main>
 
   <footer>
@@ -280,22 +243,6 @@
 <script src="navigation.js?v=20261121-coastal-ui-v1"></script>
 <script src="site-help.js?v=20261008-v38-4-170"></script>
 <script src="review-tools.js?v=20261106-notification-duplication-fix" defer></script>
-
-<script>
-(function () {
-  const button = document.getElementById("mobileWeatherCopyId");
-  const station = document.getElementById("mobileWeatherStationId");
-  const status = document.getElementById("mobileWeatherCopyStatus");
-  button.addEventListener("click", async function () {
-    try {
-      await navigator.clipboard.writeText(station.textContent.trim());
-      status.textContent = "Station ID copied.";
-    } catch (error) {
-      status.textContent = "Copy unavailable. Enter IARDAM6 manually.";
-    }
-  });
-}());
-</script>
 
 </body>
 </html>
