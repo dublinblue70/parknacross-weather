@@ -5,9 +5,9 @@ const source=fs.readFileSync(new URL('../_worker/worker.mjs',import.meta.url),'u
 const start=source.indexOf('function klimaPathValid(');
 assert.ok(start>0);
 const writes=[],requests=[];
-let status=204, previous=0;
-const ctx={URLSearchParams,Date,AbortSignal,console,usableNumber:v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)),readSecret:async v=>v||'',readMetaMap:async()=>({network_klima_accepted_epoch_v1:previous}),writeMeta:async(e,data)=>writes.push(data),fetch:async(url,options)=>{requests.push({url,options});return {status,ok:status>=200&&status<300};}};
-const api=vm.runInNewContext(source.slice(start)+'\n({klimaPathValid,klimaTransport,klimaTransportConfig,klimaParameters,publishKlima,scheduleKlimaFromGateway})',ctx);
+let status=204, previous=0, responseBody=null;
+const ctx={URLSearchParams,Date,AbortSignal,TextDecoder,console,usableNumber:v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)),readSecret:async v=>v||'',readMetaMap:async()=>({network_klima_accepted_epoch_v1:previous}),writeMeta:async(e,data)=>writes.push(data),fetch:async(url,options)=>{requests.push({url,options});return {status,ok:status>=200&&status<300,body:responseBody===null?null:new Response(responseBody).body};}};
+const api=vm.runInNewContext(source.slice(start)+'\n({klimaPathValid,klimaTransport,klimaTransportConfig,klimaErrorDetails,klimaParameters,publishKlima,scheduleKlimaFromGateway})',ctx);
 const epoch=Math.floor(Date.now()/1000);
 const packet={tempf:50,humidity:85,windspeedmph:12,dailyrainin:0,piezo_daily_mm:99,yearlyrainin:5,PASSKEY:'private',tempinf:60,MAC:'private',soilmoisture1:20};
 assert.equal(api.klimaPathValid('/api/eco/test_123'),true);
@@ -64,6 +64,27 @@ for(const [last_attempt,pattern] of [[{state:'error',http_status:302,transport:'
  vm.runInNewContext(uiSource,{document:{getElementById:id=>id==='klimaHealthText'?el:null,addEventListener:(_,fn)=>{ready=fn;}},fetch:async()=>({ok:true,json:async()=>({klima:{configured:true,transport:'http',last_attempt}})}),AbortSignal,Date,setInterval:()=>{}});
  ready();await new Promise(r=>setImmediate(r));assert.match(el.textContent,pattern);
 }
+// Provider bodies may echo secrets: only fixed categories and approved field names survive.
+for(const [body,category,field] of [
+ ['Missing required field PASSKEY. Echo /api/eco/test_123: credential-do-not-store','missing_required_field','passkey'],
+ ['Invalid dateutc: credential-do-not-store','invalid_field','dateutc'],
+ ['The plain HTTP request was sent to HTTPS port','https_required',null],
+ ['Unsupported media type','request_format',null],
+ ['Bad Request','generic_bad_request',null],
+ ['credential-do-not-store','unclassified',null]
+]){
+ status=400;responseBody=body;
+ await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123',KLIMA_ALLOW_HTTP:'true'},packet,epoch);
+ const last=writes.at(-1),a=JSON.parse(last.network_klima_status_v1);
+ assert.equal(a.error_details.category,category);
+ if(field)assert.ok(a.error_details.mentioned_fields.includes(field));
+ assert.ok(a.sent_fields.includes('tempf'));assert.ok(!a.sent_fields.includes('PASSKEY'));
+ assert.equal(a.state,'error');assert.equal(last.network_klima_accepted_epoch_v1,undefined);
+ assert.ok(!JSON.stringify(last).includes('credential-do-not-store'));
+}
+const bounded=await api.klimaErrorDetails(new Response('Bad request '+ 'x'.repeat(10000)),AbortSignal.timeout(10000));
+assert.equal(bounded.body_bytes,4096);assert.equal(bounded.body_truncated,true);
+assert.equal((await api.klimaErrorDetails({},AbortSignal.timeout(10000))).category,'body_unavailable');
 assert.equal(JSON.stringify(writes).includes('test_123'),false);
 assert.equal((source.match(/scheduleKlimaFromGateway\(ctx, env, liveReading, payload, receivedEpoch\);/g)||[]).length,2);
 assert.match(source,/klima:\{configured:klimaPathValid/);
