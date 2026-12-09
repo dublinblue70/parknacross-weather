@@ -35,4 +35,13 @@ assert.ok(!html.includes("openweathermap.org"));
 assert.ok(!active.includes("appid="));
 assert.match(html,/id="pendingNetworksHeading">In preparation/);
 assert.match(html,/Station observations are not yet published/);
+assert.match(html,/id="klimaNetworkStatus" role="status"/);
+assert.match(html,/klima-status\.js\?v=/);
+const ui=fs.readFileSync(new URL('../klima-status.js',import.meta.url),'utf8');
+const now=Math.floor(Date.now()/1000),ok={state:'accepted_not_display_verified',transport:'http',observation_epoch:now};
+for(const [k,pattern] of [[undefined,/awaiting Worker/],[{configured:false},/setup pending/],[{configured:true,transport:'http'},/awaiting upload/],[{configured:true,transport:'http',last_attempt:{state:'error',http_status:526,transport:'http'}},/HTTP 526/],[{configured:true,transport:'http',last_attempt:ok},/acknowledged · public display unverified/],[{configured:true,transport:'http',last_attempt:{...ok,observation_epoch:now-600}},/stale/],[{configured:true,transport:'https',last_attempt:ok},/awaiting upload/]]){
+ const el={textContent:''};let ready;
+ vm.runInNewContext(ui,{document:{getElementById:id=>id==='klimaNetworkStatus'?el:null,addEventListener:(_,fn)=>{ready=fn;}},fetch:async()=>({ok:true,json:async()=>({klima:k})}),AbortSignal,Date,setInterval:()=>{}});
+ ready();await new Promise(r=>setImmediate(r));assert.match(el.textContent,pattern);
+}
 console.log('PASS: additional networks preserve rainfall provenance, correct units, missing values and separate pending links.');

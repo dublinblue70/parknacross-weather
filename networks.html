@@ -215,7 +215,7 @@
         <article class="station-external-network" aria-labelledby="plannedKlimaTitle">
           <a class="station-external-network-link" href="https://www.klimaweather.app/en" target="_blank" rel="noopener noreferrer" aria-label="Visit Klima Weather; Parknacross registered, live feed awaiting verification (opens in a new tab)">
             <span class="station-network-brand" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 17h11a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 17Z"/><path d="M10 20h4"/></svg></span>
-            <div class="planned-network-copy"><h2 id="plannedKlimaTitle">Klima Weather</h2><small>Registered · live feed awaiting verification</small></div>
+            <div class="planned-network-copy"><h2 id="plannedKlimaTitle">Klima Weather</h2><small id="klimaNetworkStatus" role="status">Registered · live feed awaiting verification</small></div>
             <span class="station-network-arrow" aria-hidden="true">↗</span>
           </a>
         </article>
@@ -245,6 +245,7 @@
 <script>document.getElementById("year").textContent = String(new Date().getFullYear());</script>
 <script src="offline.js?v=20261010-v38-4-190"></script>
 <script src="site-config.js?v=20261010-v38-4-188"></script>
+<script src="klima-status.js?v=20261209-network-live-status" defer></script>
 <script src="pwa-update.js?v=20261008-v38-4-170"></script>
 <script src="accessibility.js?v=20260924-v38-4-97"></script>
 <script src="navigation.js?v=20261121-coastal-ui-v1"></script>
