@@ -20,15 +20,7 @@ vm.runInContext(`dailyRows=[{day:'2026-10-10',high_c:15.7,low_c:8,rain_mm:0}];da
 assert.equal(vm.runInContext(`dailyMap.get('2026-10-10').high_c`,historyContext),16.4);
 assert.equal(vm.runInContext(`dailyRows[0].low_c`,historyContext),8.2);
 
-// Soil moisture changes use percentage points with correct singular/plural grammar.
-const app=source('app.js'),visitStart=app.indexOf('function stationDayKey('),visitEnd=app.indexOf('async function refreshSoilFreshness()',visitStart);
-const output={textContent:'',hidden:true};
-const visitContext={Date,Intl,Number,Math,JSON,STATION_TIME_ZONE:'Europe/Dublin',visitComparisonRendered:false,
- localStorage:{getItem:()=>JSON.stringify({epoch:1791622500,soil_moisture_pct:36}),setItem(){}},
- usable:value=>value!==null&&value!==undefined&&Number.isFinite(Number(value)),lightningRelative:()=> '5 minutes ago',
- $:id=>id==='sinceVisitPanel'?output:null,set:(id,value)=>{if(id==='sinceVisitText')output.textContent=value;}};
-vm.createContext(visitContext);vm.runInContext(app.slice(visitStart,visitEnd),visitContext);
-visitContext.renderSinceLastVisit({epoch:1791622800,soil_moisture_pct:37,rain_daily_mm:0});
-assert.match(output.textContent,/soil moisture rose 1 percentage point\b/);
-assert.doesNotMatch(output.textContent,/points\b/);
-console.log('PASS: saved graph counts, archive detail/calendar consistency and soil moisture units.');
+// The last-visit comparison was deliberately removed (e18131e); preserve that decision.
+assert.doesNotMatch(source('app.js'),/function renderSinceLastVisit\s*\(/);
+assert.doesNotMatch(source('index.html'),/id="sinceVisitPanel"/);
+console.log('PASS: saved graph counts, archive detail/calendar consistency and removal of last-visit comparison.');
