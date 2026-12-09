@@ -1,0 +1,25 @@
+name: Klima relay checks
+on:
+  pull_request:
+    paths:
+      - '_worker/worker.mjs'
+      - 'tests/klima-relay.test.mjs'
+      - '.github/workflows/klima-relay-check.yml'
+  push:
+    branches: ['codex/klima-weather-relay']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  relay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check _worker/worker.mjs
+      - run: node --check klima-status.js
+      - run: node tests/klima-relay.test.mjs
+      - run: node tests/additional-networks.test.mjs
