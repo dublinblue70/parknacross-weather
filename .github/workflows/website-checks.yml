@@ -29,6 +29,7 @@ jobs:
       - run: node tests/station-notifications-layout.test.mjs
       - run: node tests/security-route-contract.test.mjs
       - run: node tests/klima-relay.test.mjs
+      - run: node tests/sensor-health.test.mjs
       - run: npm run test:smoke
       - run: npm run test:worker-export-range
       - run: npm run test:release

@@ -197,8 +197,8 @@ assert.match(ui, /"Low battery"/);
 assert.match(ui, /mainBatteryLow/, "Dashboard independently monitors WS90 for genuinely low voltage");
 assert.match(ui, /sensorReport\?\.sensors\?\.\[key\]\?\.state === "low"/,
   "Unavailable sensor reports must not trigger dashboard warnings");
-assert.match(station, /notification-storage\.js\?v=20261120-persistent-notifications/);
-assert.match(html, /notification-storage\.js\?v=20261120-persistent-notifications/);
+assert.match(station, /notification-storage\.js\?v=20261205-consent-guard/);
+assert.match(html, /notification-storage\.js\?v=20261205-consent-guard/);
 assert.match(sw, /\.\/sensor-health\.js/);
 assert.match(sw, /\.\/sensor-health\.css/);
 assert.match(sw, /\.\/notification-storage\.js/, "PWA notification preferences must remain cached");
