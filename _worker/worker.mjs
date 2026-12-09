@@ -2519,7 +2519,7 @@ export default {
     }
     if (url.pathname === "/additional-networks-status" && request.method === "GET") {
       try {
-        const meta = await readMetaMap(env,["network_openweather_status_v1","network_vweather_status_v1","network_klima_status_v1"]);
+        const meta = await readMetaMap(env,["network_openweather_status_v1","network_vweather_status_v1","network_klima_status_v1","network_klima_started_v1"]);
         const decode = key => { try { return JSON.parse(meta[key] || "null"); } catch (_) { return null; } };
         const klimaMode=await klimaTransportConfig(env);
         return json({
@@ -2527,7 +2527,7 @@ export default {
           windfinder:{state:"provider_approval_required"},
           openweather:{configured:Boolean((await readSecret(env.OPENWEATHER_STATION_ID)) && (await readSecret(env.OPENWEATHER_API_KEY))),last_attempt:decode("network_openweather_status_v1")},
           vweather:{configured:Boolean((await readSecret(env.VWEATHER_STATION_ID)) && (await readSecret(env.VWEATHER_STATION_KEY))),last_attempt:decode("network_vweather_status_v1")},
-          klima:{configured:klimaPathValid(await readSecret(env.KLIMA_UPLOAD_PATH)),transport:klimaMode.transport,http_setting:klimaMode.setting,last_attempt:decode("network_klima_status_v1")}
+          klima:{configured:klimaPathValid(await readSecret(env.KLIMA_UPLOAD_PATH)),transport:klimaMode.transport,http_setting:klimaMode.setting,relay_version:klimaRelayVersion(),last_started:decode("network_klima_started_v1"),last_attempt:decode("network_klima_status_v1")}
         },200,{"Cache-Control":"no-store"});
       } catch (_) { return json({error:"Network status unavailable"},503,{"Cache-Control":"no-store"}); }
     }
@@ -10508,23 +10508,39 @@ function klimaErrorSummary(text) {
   const allowed=["passkey","stationtype","model","mac","station_id","stationid","api_key","apikey","dateutc","tempf","humidity","baromrelin","baromabsin","winddir","windspeedmph","windgustmph","rainratein","dailyrainin","solarradiation","uv","softwaretype"];
   return {category,mentioned_fields:allowed.filter(key=>new RegExp("(^|[^a-z0-9_])"+key+"([^a-z0-9_]|$)").test(lower))};
 }
-async function klimaErrorDetails(response,signal) {
-  if(!response?.body?.getReader)return {category:"body_unavailable",mentioned_fields:[]};
-  const reader=response.body.getReader(),decoder=new TextDecoder();
-  let total=0,text="",truncated=false;
+function klimaRelayVersion(){return "20261209-klima-checkpoint-v2";}
+async function klimaErrorDetails(response,signal,timeoutMs=2000) {
+  const unavailable={category:"body_unavailable",mentioned_fields:[]};
+  let reader,timer,abortHandler;
   try {
-    while(total<4096){
-      if(signal?.aborted)throw Error("response deadline");
-      const {done,value}=await reader.read();
-      if(done)break;
-      const chunk=value.subarray(0,4096-total);total+=chunk.byteLength;
-      text+=decoder.decode(chunk,{stream:true});
-      if(total>=4096){truncated=true;break;}
-    }
-    text+=decoder.decode();
-    return {...klimaErrorSummary(text),body_truncated:truncated,body_bytes:total};
-  }catch{return {category:"body_unavailable",mentioned_fields:[]};}
-  finally{try{reader.cancel().catch(()=>{});}catch{}}
+    if(!response?.body?.getReader)return unavailable;
+    reader=response.body.getReader();
+    const decoder=new TextDecoder();
+    const deadline=new Promise(resolve=>{
+      timer=setTimeout(()=>resolve({category:"body_read_timeout",mentioned_fields:[]}),timeoutMs);
+      abortHandler=()=>resolve({category:"body_read_timeout",mentioned_fields:[]});
+      if(signal?.aborted)abortHandler();
+      else signal?.addEventListener("abort",abortHandler,{once:true});
+    });
+    const read=async()=>{
+      let total=0,text="",truncated=false;
+      while(total<4096){
+        const {done,value}=await reader.read();
+        if(done)break;
+        const chunk=value.subarray(0,4096-total);total+=chunk.byteLength;
+        text+=decoder.decode(chunk,{stream:true});
+        if(total>=4096){truncated=true;break;}
+      }
+      text+=decoder.decode();
+      return {...klimaErrorSummary(text),body_truncated:truncated,body_bytes:total};
+    };
+    return await Promise.race([read().catch(()=>unavailable),deadline]);
+  }catch{return unavailable;}
+  finally{
+    if(timer!==undefined)clearTimeout(timer);
+    if(abortHandler)signal?.removeEventListener("abort",abortHandler);
+    try{reader?.cancel()?.catch(()=>{});}catch{}
+  }
 }
 async function publishKlima(env,payload,epoch) {
   const path=await readSecret(env.KLIMA_UPLOAD_PATH);
@@ -10538,10 +10554,14 @@ async function publishKlima(env,payload,epoch) {
   if(epoch<=previous||epoch-previous<55)return;
   const params=klimaParameters(payload,epoch);
   if(!params.has("tempf")&&!params.has("windspeedmph")&&!params.has("humidity")&&!params.has("baromrelin"))return;
+  const startedAt=new Date().toISOString();
+  const fields=[...params.keys()];
   const save=(state,http_status=null,reason=null,details=null)=>writeMeta(env,{
-    [statusKey]:JSON.stringify({state,at:new Date().toISOString(),observation_epoch:epoch,http_status,reason,transport,...(details?{error_details:details}:{}),sent_fields:[...params.keys()]}),
+    [statusKey]:JSON.stringify({state,at:new Date().toISOString(),observation_epoch:epoch,http_status,reason,transport,...(details?{error_details:details}:{}),sent_fields:fields,relay_version:klimaRelayVersion(),started_at:startedAt}),
     ...(state==="accepted_not_display_verified"?{[lastKey]:epoch}:{})
   });
+  // Independent checkpoint: the last completed response remains visible while an upload is in flight.
+  await writeMeta(env,{"network_klima_started_v1":JSON.stringify({at:startedAt,observation_epoch:epoch,transport,relay_version:klimaRelayVersion(),sent_fields:fields})}).catch(()=>console.warn("Klima start checkpoint unavailable"));
   let response;
   try {
     // Explicit opt-in HTTP mode is Klima-only. Never follow redirects or fall back between protocols.
@@ -10549,8 +10569,14 @@ async function publishKlima(env,payload,epoch) {
     response=await fetch(transport+"://ingest.klimaweather.app"+path,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params.toString(),redirect:"manual",signal});
     const state=response.ok?"accepted_not_display_verified":"error";
     const reason=response.ok?null:response.status>=300&&response.status<400?"redirect_not_followed":response.status===401||response.status===403?"authentication_rejected":response.status===526?"provider_tls_certificate_invalid":response.status===525?"provider_tls_handshake_failed":"provider_http_error";
-    const details=[400,401,403,404,415,422].includes(response.status)?await klimaErrorDetails(response,signal):null;
-    await save(state,response.status,reason,details);
+    const inspect=[400,401,403,404,415,422].includes(response.status);
+    // Persist HTTP status before any response-body read. If reading stalls, this record survives.
+    await save(state,response.status,reason,inspect?{category:"body_pending",mentioned_fields:[]}:null);
+    if(inspect){
+      const details=await klimaErrorDetails(response,signal);
+      // A late diagnostic failure must not overwrite the already-recorded HTTP result.
+      await save(state,response.status,reason,details).catch(()=>console.warn("Klima diagnostic checkpoint unavailable"));
+    }
   } catch(error) {
     await save("error",response?.status??null,error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":/tls|ssl|certificate|handshake/i.test(String(error?.message||""))?"tls_connection_failed":"connection_or_storage_failed").catch(()=>{});
   }
