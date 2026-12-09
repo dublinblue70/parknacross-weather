@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-270-20261209-klima-gis";
+const CACHE_NAME = "parknacross-v38-4-270-20261209-klima-tls";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
