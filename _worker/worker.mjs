@@ -10496,6 +10496,36 @@ function scheduleKlimaFromGateway(ctx,env,liveReading,payload,epoch) {
   if(!liveReading||!ctx||typeof ctx.waitUntil!=="function")return;
   ctx.waitUntil(publishKlima(env,payload,epoch).catch(()=>console.warn("Klima relay failed")));
 }
+// Read at most 4 KiB of a rejected response. Persist only fixed categories and field names.
+function klimaErrorSummary(text) {
+  const lower=String(text||"").toLowerCase();
+  const category=/plain http request (?:was )?sent to https port|http request (?:was )?sent to (?:an? )?https|https (?:is )?required|only https|use https|http is not supported/.test(lower)?"https_required":
+    /unsupported media type|content[- ]type|urlencoded|malformed (?:form|body|json)|invalid (?:form|body|json)|parse error|cannot parse/.test(lower)?"request_format":
+    /missing|required|must (?:provide|include)|not provided/.test(lower)?"missing_required_field":
+    /unauthorized|forbidden|not authenticated|authentication|unknown station|station not found/.test(lower)?"station_or_authentication":
+    /invalid|incorrect|not valid|out of range/.test(lower)?"invalid_field":
+    /bad request/.test(lower)?"generic_bad_request":"unclassified";
+  const allowed=["passkey","stationtype","model","mac","station_id","stationid","api_key","apikey","dateutc","tempf","humidity","baromrelin","baromabsin","winddir","windspeedmph","windgustmph","rainratein","dailyrainin","solarradiation","uv","softwaretype"];
+  return {category,mentioned_fields:allowed.filter(key=>new RegExp("(^|[^a-z0-9_])"+key+"([^a-z0-9_]|$)").test(lower))};
+}
+async function klimaErrorDetails(response,signal) {
+  if(!response?.body?.getReader)return {category:"body_unavailable",mentioned_fields:[]};
+  const reader=response.body.getReader(),decoder=new TextDecoder();
+  let total=0,text="",truncated=false;
+  try {
+    while(total<4096){
+      if(signal?.aborted)throw Error("response deadline");
+      const {done,value}=await reader.read();
+      if(done)break;
+      const chunk=value.subarray(0,4096-total);total+=chunk.byteLength;
+      text+=decoder.decode(chunk,{stream:true});
+      if(total>=4096){truncated=true;break;}
+    }
+    text+=decoder.decode();
+    return {...klimaErrorSummary(text),body_truncated:truncated,body_bytes:total};
+  }catch{return {category:"body_unavailable",mentioned_fields:[]};}
+  finally{try{reader.cancel().catch(()=>{});}catch{}}
+}
 async function publishKlima(env,payload,epoch) {
   const path=await readSecret(env.KLIMA_UPLOAD_PATH);
   if(!klimaPathValid(path))return;
@@ -10508,17 +10538,19 @@ async function publishKlima(env,payload,epoch) {
   if(epoch<=previous||epoch-previous<55)return;
   const params=klimaParameters(payload,epoch);
   if(!params.has("tempf")&&!params.has("windspeedmph")&&!params.has("humidity")&&!params.has("baromrelin"))return;
-  const save=(state,http_status=null,reason=null)=>writeMeta(env,{
-    [statusKey]:JSON.stringify({state,at:new Date().toISOString(),observation_epoch:epoch,http_status,reason,transport}),
+  const save=(state,http_status=null,reason=null,details=null)=>writeMeta(env,{
+    [statusKey]:JSON.stringify({state,at:new Date().toISOString(),observation_epoch:epoch,http_status,reason,transport,...(details?{error_details:details}:{}),sent_fields:[...params.keys()]}),
     ...(state==="accepted_not_display_verified"?{[lastKey]:epoch}:{})
   });
   let response;
   try {
     // Explicit opt-in HTTP mode is Klima-only. Never follow redirects or fall back between protocols.
-    response=await fetch(transport+"://ingest.klimaweather.app"+path,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params.toString(),redirect:"manual",signal:AbortSignal.timeout(10000)});
+    const signal=AbortSignal.timeout(10000);
+    response=await fetch(transport+"://ingest.klimaweather.app"+path,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params.toString(),redirect:"manual",signal});
     const state=response.ok?"accepted_not_display_verified":"error";
     const reason=response.ok?null:response.status>=300&&response.status<400?"redirect_not_followed":response.status===401||response.status===403?"authentication_rejected":response.status===526?"provider_tls_certificate_invalid":response.status===525?"provider_tls_handshake_failed":"provider_http_error";
-    await save(state,response.status,reason);
+    const details=[400,401,403,404,415,422].includes(response.status)?await klimaErrorDetails(response,signal):null;
+    await save(state,response.status,reason,details);
   } catch(error) {
     await save("error",response?.status??null,error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":/tls|ssl|certificate|handshake/i.test(String(error?.message||""))?"tls_connection_failed":"connection_or_storage_failed").catch(()=>{});
   }
