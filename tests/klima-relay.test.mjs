@@ -7,7 +7,7 @@ assert.ok(start>0);
 const writes=[],requests=[];
 let status=204, previous=0;
 const ctx={URLSearchParams,Date,AbortSignal,console,usableNumber:v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)),readSecret:async v=>v||'',readMetaMap:async()=>({network_klima_accepted_epoch_v1:previous}),writeMeta:async(e,data)=>writes.push(data),fetch:async(url,options)=>{requests.push({url,options});return {status,ok:status>=200&&status<300};}};
-const api=vm.runInNewContext(source.slice(start)+'\n({klimaPathValid,klimaParameters,publishKlima,scheduleKlimaFromGateway})',ctx);
+const api=vm.runInNewContext(source.slice(start)+'\n({klimaPathValid,klimaTransport,klimaParameters,publishKlima,scheduleKlimaFromGateway})',ctx);
 const epoch=Math.floor(Date.now()/1000);
 const packet={tempf:50,humidity:85,windspeedmph:12,dailyrainin:0,piezo_daily_mm:99,yearlyrainin:5,PASSKEY:'private',tempinf:60,MAC:'private',soilmoisture1:20};
 assert.equal(api.klimaPathValid('/api/eco/test_123'),true);
@@ -32,11 +32,32 @@ for(const [code,reason] of [[526,'provider_tls_certificate_invalid'],[525,'provi
   assert.equal(last.network_klima_accepted_epoch_v1,undefined);
   assert.equal(requests.length,before+1);assert.match(requests.at(-1).url,/^https:\/\//);assert.equal(requests.at(-1).options.redirect,'manual');
 }
+// HTTP is deliberate, confined to this host, and never followed by another protocol.
+for(const value of [undefined,"false","TRUE","1",true," true "])assert.equal(api.klimaTransport({KLIMA_ALLOW_HTTP:value}),"https");
+assert.equal(api.klimaTransport({KLIMA_ALLOW_HTTP:"true"}),"http");
+for(const code of [204,302,526]){
+  const before=requests.length;status=code;
+  await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123',KLIMA_ALLOW_HTTP:'true'},packet,epoch);
+  assert.equal(requests.length,before+1);
+  const req=requests.at(-1),attempt=JSON.parse(writes.at(-1).network_klima_status_v1);
+  assert.equal(req.url,'http://ingest.klimaweather.app/api/eco/test_123');
+  assert.equal(req.options.redirect,'manual');assert.equal(attempt.transport,'http');assert.equal(attempt.http_status,code);
+  assert.equal(attempt.state,code===204?'accepted_not_display_verified':'error');
+  const body=new URLSearchParams(req.options.body);
+  for(const key of ['PASSKEY','MAC','tempinf','soilmoisture1','piezo_daily_mm'])assert.equal(body.has(key),false);
+}
+status=204;await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123',KLIMA_ALLOW_HTTP:'false'},packet,epoch);
+assert.match(requests.at(-1).url,/^https:\/\//);assert.equal(JSON.parse(writes.at(-1).network_klima_status_v1).transport,'https');
 const uiSource=fs.readFileSync(new URL('../klima-status.js',import.meta.url),'utf8');
 for(const [http_status,reason,pattern] of [[526,'provider_http_error',/certificate validation failed/],[526,'provider_tls_certificate_invalid',/HTTP 526/],[525,'provider_tls_handshake_failed',/secure connection failed/],[401,'authentication_rejected',/rejected the upload credentials/],[503,'provider_http_error',/HTTP 503/]]){
   const el={textContent:''};let ready;
   vm.runInNewContext(uiSource,{document:{getElementById:id=>id==='klimaHealthText'?el:null,addEventListener:(_,fn)=>{ready=fn;}},fetch:async()=>({ok:true,json:async()=>({klima:{configured:true,last_attempt:{state:'error',http_status,reason}}})}),AbortSignal,Date,setInterval:()=>{}});
   ready();await new Promise(r=>setImmediate(r));assert.match(el.textContent,pattern);
+}
+for(const [last_attempt,pattern] of [[{state:'error',http_status:302,transport:'http'},/HTTP \(unencrypted\).*redirect/],[{state:'accepted_not_display_verified',observation_epoch:epoch,transport:'http'},/HTTP \(unencrypted\).*Upload acknowledged/],[{state:'error',http_status:526,transport:'https'},/Transport changed/]]){
+ const el={textContent:''};let ready;
+ vm.runInNewContext(uiSource,{document:{getElementById:id=>id==='klimaHealthText'?el:null,addEventListener:(_,fn)=>{ready=fn;}},fetch:async()=>({ok:true,json:async()=>({klima:{configured:true,transport:'http',last_attempt}})}),AbortSignal,Date,setInterval:()=>{}});
+ ready();await new Promise(r=>setImmediate(r));assert.match(el.textContent,pattern);
 }
 assert.equal(JSON.stringify(writes).includes('test_123'),false);
 assert.equal((source.match(/scheduleKlimaFromGateway\(ctx, env, liveReading, payload, receivedEpoch\);/g)||[]).length,2);
