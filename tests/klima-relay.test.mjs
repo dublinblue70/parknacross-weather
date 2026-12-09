@@ -5,8 +5,8 @@ const source=fs.readFileSync(new URL('../_worker/worker.mjs',import.meta.url),'u
 const start=source.indexOf('function klimaPathValid(');
 assert.ok(start>0);
 const writes=[],requests=[];
-let status=204, previous=0, responseBody=null;
-const ctx={URLSearchParams,Date,AbortSignal,TextDecoder,console,usableNumber:v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)),readSecret:async v=>v||'',readMetaMap:async()=>({network_klima_accepted_epoch_v1:previous}),writeMeta:async(e,data)=>writes.push(data),fetch:async(url,options)=>{requests.push({url,options});return {status,ok:status>=200&&status<300,body:responseBody===null?null:new Response(responseBody).body};}};
+let status=204, previous=0, responseBody=null, customBody=null;
+const ctx={URLSearchParams,Date,AbortSignal,TextDecoder,setTimeout,clearTimeout,console,usableNumber:v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)),readSecret:async v=>v||'',readMetaMap:async()=>({network_klima_accepted_epoch_v1:previous}),writeMeta:async(e,data)=>writes.push(data),fetch:async(url,options)=>{requests.push({url,options});return {status,ok:status>=200&&status<300,body:customBody??(responseBody===null?null:new Response(responseBody).body)};}};
 const api=vm.runInNewContext(source.slice(start)+'\n({klimaPathValid,klimaTransport,klimaTransportConfig,klimaErrorDetails,klimaParameters,publishKlima,scheduleKlimaFromGateway})',ctx);
 const epoch=Math.floor(Date.now()/1000);
 const packet={tempf:50,humidity:85,windspeedmph:12,dailyrainin:0,piezo_daily_mm:99,yearlyrainin:5,PASSKEY:'private',tempinf:60,MAC:'private',soilmoisture1:20};
@@ -19,8 +19,8 @@ await api.publishKlima({},packet,epoch);assert.equal(requests.length,0);
 await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123'},packet,epoch-600);assert.equal(requests.length,0);
 await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123'},packet,epoch);
 assert.equal(requests[0].url,'https://ingest.klimaweather.app/api/eco/test_123');assert.equal(requests[0].options.redirect,'manual');
-assert.equal(JSON.parse(writes[0].network_klima_status_v1).state,'accepted_not_display_verified');
-assert.equal(writes[0].network_klima_accepted_epoch_v1,epoch);
+assert.equal(JSON.parse(writes.at(-1).network_klima_status_v1).state,'accepted_not_display_verified');
+assert.equal(writes.at(-1).network_klima_accepted_epoch_v1,epoch);
 previous=epoch;await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123'},packet,epoch);assert.equal(requests.length,1);
 previous=0;status=401;await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123'},packet,epoch);assert.equal(JSON.parse(writes.at(-1).network_klima_status_v1).reason,'authentication_rejected');
 assert.equal(writes.at(-1).network_klima_accepted_epoch_v1,undefined);
@@ -82,6 +82,27 @@ for(const [body,category,field] of [
  assert.equal(a.state,'error');assert.equal(last.network_klima_accepted_epoch_v1,undefined);
  assert.ok(!JSON.stringify(last).includes('credential-do-not-store'));
 }
+// The HTTP checkpoint must be written before the first body read.
+status=400;responseBody=null;
+let readStarted=false;
+customBody={getReader:()=>({read:async()=>{
+ readStarted=true;
+ const a=JSON.parse(writes.at(-1).network_klima_status_v1);
+ assert.equal(a.http_status,400);assert.equal(a.error_details.category,'body_pending');
+ assert.equal(a.relay_version,'20261209-klima-checkpoint-v2');
+ return {done:true};
+},cancel:async()=>{}})};
+const beforeCheckpoint=writes.length;
+await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123'},packet,epoch);
+assert.ok(readStarted);
+assert.ok(writes[beforeCheckpoint].network_klima_started_v1);
+assert.equal(JSON.parse(writes[beforeCheckpoint].network_klima_started_v1).relay_version,'20261209-klima-checkpoint-v2');
+assert.equal(JSON.parse(writes.at(-1).network_klima_status_v1).http_status,400);
+customBody=null;
+const stalled={body:{getReader:()=>({read:()=>new Promise(()=>{}),cancel:()=>new Promise(()=>{})})}};
+assert.equal((await api.klimaErrorDetails(stalled,AbortSignal.timeout(10000),20)).category,'body_read_timeout');
+assert.equal((await api.klimaErrorDetails({body:{getReader:()=>{throw Error('locked');}}},AbortSignal.timeout(10000))).category,'body_unavailable');
+assert.match(source,/relay_version:klimaRelayVersion\(\),last_started:decode/);
 const bounded=await api.klimaErrorDetails(new Response('Bad request '+ 'x'.repeat(10000)),AbortSignal.timeout(10000));
 assert.equal(bounded.body_bytes,4096);assert.equal(bounded.body_truncated,true);
 assert.equal((await api.klimaErrorDetails({},AbortSignal.timeout(10000))).category,'body_unavailable');
