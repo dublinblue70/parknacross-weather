@@ -20,7 +20,7 @@
         if(code===526||a.reason==="provider_tls_certificate_invalid"){show("Klima HTTPS certificate validation failed (HTTP 526). Provider action required; no automatic HTTP fallback. Existing networks unaffected.");}
         else if(code===525||a.reason==="provider_tls_handshake_failed"||a.reason==="tls_connection_failed"){show("Klima secure connection failed. Provider TLS configuration needs checking; existing networks unaffected.");}
         else if(a.reason==="authentication_rejected"){show("Klima rejected the upload credentials; check the private path in provider settings.");}
-        else if(a.reason==="redirect_not_followed"){show("Klima returned a redirect; not followed. Confirm the provider supports the selected protocol.");}
+        else if(a.reason==="redirect_not_followed"||(code>=300&&code<400)){show("Klima returned a redirect; not followed. Confirm the provider supports the selected protocol.");}
         else {show("Last Klima upload failed"+(Number.isInteger(code)&&code>=100&&code<=599?" (HTTP "+code+")":"")+"; existing networks unaffected.");}
         return;
       }
