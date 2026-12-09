@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -32,16 +32,56 @@ jobs:
       - run: npm run test:smoke
       - run: npm run test:worker-export-range
       - run: npm run test:release
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run test:release-browser
+  browser-regression:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:release-browser -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4 --reporter=list,json --trace=retain-on-failure --screenshot=only-on-failure
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/release-report.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: responsive-visual-evidence
-          path: |
-            test-results/**/*.png
-            test-results/**/*.jpg
-            test-results/**/*.json
+          name: responsive-evidence-${{ matrix.browser }}-${{ matrix.shard }}
+          path: test-results/
           if-no-files-found: ignore
           retention-days: 14
-      - run: npm run test:pwa-browser
+  pwa-browser:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:pwa-browser -- --project=${{ matrix.browser }} --reporter=list,json --trace=retain-on-failure --screenshot=only-on-failure
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/pwa-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pwa-evidence-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

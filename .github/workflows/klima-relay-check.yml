@@ -6,7 +6,7 @@ on:
       - 'tests/klima-relay.test.mjs'
       - '.github/workflows/klima-relay-check.yml'
   push:
-    branches: ['codex/klima-weather-relay']
+    branches: [main, 'codex/klima-weather-relay', 'codex/klima-isolated-release']
   workflow_dispatch:
 permissions:
   contents: read
