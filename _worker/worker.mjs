@@ -2519,13 +2519,14 @@ export default {
     }
     if (url.pathname === "/additional-networks-status" && request.method === "GET") {
       try {
-        const meta = await readMetaMap(env,["network_openweather_status_v1","network_vweather_status_v1"]);
+        const meta = await readMetaMap(env,["network_openweather_status_v1","network_vweather_status_v1","network_klima_status_v1"]);
         const decode = key => { try { return JSON.parse(meta[key] || "null"); } catch (_) { return null; } };
         return json({
           iewn:{feed:"/realtime.txt",membership:"unverified"},
           windfinder:{state:"provider_approval_required"},
           openweather:{configured:Boolean((await readSecret(env.OPENWEATHER_STATION_ID)) && (await readSecret(env.OPENWEATHER_API_KEY))),last_attempt:decode("network_openweather_status_v1")},
-          vweather:{configured:Boolean((await readSecret(env.VWEATHER_STATION_ID)) && (await readSecret(env.VWEATHER_STATION_KEY))),last_attempt:decode("network_vweather_status_v1")}
+          vweather:{configured:Boolean((await readSecret(env.VWEATHER_STATION_ID)) && (await readSecret(env.VWEATHER_STATION_KEY))),last_attempt:decode("network_vweather_status_v1")},
+          klima:{configured:klimaPathValid(await readSecret(env.KLIMA_UPLOAD_PATH)),last_attempt:decode("network_klima_status_v1")}
         },200,{"Cache-Control":"no-store"});
       } catch (_) { return json({error:"Network status unavailable"},503,{"Cache-Control":"no-store"}); }
     }
@@ -3116,6 +3117,7 @@ export default {
           if(ctx?.waitUntil)ctx.waitUntil(runBackgroundAlerts(env,liveReading).catch(()=>console.warn("Background alert evaluation failed")));
           scheduleWindguruFromGateway(ctx, env, liveReading);
           schedulePwsWeatherFromGateway(ctx, env, liveReading);
+        scheduleKlimaFromGateway(ctx, env, liveReading, payload, receivedEpoch);
           scheduleWowBeFromGateway(ctx, env, liveReading);
           const recovery = recoverArchiveFromGateway(env, receivedEpoch);
           if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(recovery);
@@ -3183,6 +3185,7 @@ export default {
         if(ctx?.waitUntil)ctx.waitUntil(runBackgroundAlerts(env,liveReading).catch(()=>console.warn("Background alert evaluation failed")));
         scheduleWindguruFromGateway(ctx, env, liveReading);
         schedulePwsWeatherFromGateway(ctx, env, liveReading);
+        scheduleKlimaFromGateway(ctx, env, liveReading, payload, receivedEpoch);
         const recovery = recoverArchiveFromGateway(env, receivedEpoch);
         if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(recovery);
         else await recovery;
@@ -10453,4 +10456,53 @@ async function publishAdditionalNetworks(env,syncResult) {
       await save("error",response?.status??null,reason).catch(()=>{});
     }
   }));
+}
+
+/* Klima: independent Ecowitt relay; no changes to gateway configuration.
+ * Never forward device PASSKEY/MAC, indoor readings, or unrecognized fields.
+ * Traditional (WH40H) rain fields only; piezo rain is not substituted.
+ */
+function klimaPathValid(path) {
+  return typeof path==="string" && /^\/api\/eco\/[A-Za-z0-9_-]+$/.test(path);
+}
+function klimaParameters(payload, epoch) {
+  const params=new URLSearchParams();
+  const fields=["tempf","humidity","baromrelin","baromabsin","winddir","windspeedmph","windgustmph","maxdailygust","solarradiation","uv","rainratein","eventrainin","hourlyrainin","dailyrainin","weeklyrainin","monthlyrainin","yearlyrainin","totalrainin"];
+  for(const key of fields) {
+    const value=payload?.[key];
+    if(usableNumber(value))params.set(key,String(Number(value)));
+  }
+  params.set("dateutc",new Date(epoch*1000).toISOString().slice(0,19).replace("T"," "));
+  params.set("softwaretype","ParknacrossWeather");
+  return params;
+}
+function scheduleKlimaFromGateway(ctx,env,liveReading,payload,epoch) {
+  if(!liveReading||!ctx||typeof ctx.waitUntil!=="function")return;
+  ctx.waitUntil(publishKlima(env,payload,epoch).catch(()=>console.warn("Klima relay failed")));
+}
+async function publishKlima(env,payload,epoch) {
+  const path=await readSecret(env.KLIMA_UPLOAD_PATH);
+  if(!klimaPathValid(path))return;
+  const now=Math.floor(Date.now()/1000);
+  if(!Number.isFinite(epoch)||epoch<=0||epoch>now+90||now-epoch>300)return;
+  const lastKey="network_klima_accepted_epoch_v1",statusKey="network_klima_status_v1";
+  const meta=await readMetaMap(env,[lastKey]);
+  const previous=Number(meta[lastKey]||0);
+  if(epoch<=previous||epoch-previous<55)return;
+  const params=klimaParameters(payload,epoch);
+  if(!params.has("tempf")&&!params.has("windspeedmph")&&!params.has("humidity")&&!params.has("baromrelin"))return;
+  const save=(state,http_status=null,reason=null)=>writeMeta(env,{
+    [statusKey]:JSON.stringify({state,at:new Date().toISOString(),observation_epoch:epoch,http_status,reason}),
+    ...(state==="accepted_not_display_verified"?{[lastKey]:epoch}:{})
+  });
+  let response;
+  try {
+    // HTTPS only: never expose the station-specific path in plaintext or redirects.
+    response=await fetch("https://ingest.klimaweather.app"+path,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params.toString(),redirect:"manual",signal:AbortSignal.timeout(10000)});
+    const state=response.ok?"accepted_not_display_verified":"error";
+    const reason=response.ok?null:response.status>=300&&response.status<400?"redirect_not_followed":response.status===401||response.status===403?"authentication_rejected":"provider_http_error";
+    await save(state,response.status,reason);
+  } catch(error) {
+    await save("error",response?.status??null,error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":"connection_or_storage_failed").catch(()=>{});
+  }
 }
