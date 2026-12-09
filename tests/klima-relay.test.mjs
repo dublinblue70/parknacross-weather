@@ -7,7 +7,7 @@ assert.ok(start>0);
 const writes=[],requests=[];
 let status=204, previous=0;
 const ctx={URLSearchParams,Date,AbortSignal,console,usableNumber:v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v)),readSecret:async v=>v||'',readMetaMap:async()=>({network_klima_accepted_epoch_v1:previous}),writeMeta:async(e,data)=>writes.push(data),fetch:async(url,options)=>{requests.push({url,options});return {status,ok:status>=200&&status<300};}};
-const api=vm.runInNewContext(source.slice(start)+'\n({klimaPathValid,klimaTransport,klimaParameters,publishKlima,scheduleKlimaFromGateway})',ctx);
+const api=vm.runInNewContext(source.slice(start)+'\n({klimaPathValid,klimaTransport,klimaTransportConfig,klimaParameters,publishKlima,scheduleKlimaFromGateway})',ctx);
 const epoch=Math.floor(Date.now()/1000);
 const packet={tempf:50,humidity:85,windspeedmph:12,dailyrainin:0,piezo_daily_mm:99,yearlyrainin:5,PASSKEY:'private',tempinf:60,MAC:'private',soilmoisture1:20};
 assert.equal(api.klimaPathValid('/api/eco/test_123'),true);
@@ -33,8 +33,13 @@ for(const [code,reason] of [[526,'provider_tls_certificate_invalid'],[525,'provi
   assert.equal(requests.length,before+1);assert.match(requests.at(-1).url,/^https:\/\//);assert.equal(requests.at(-1).options.redirect,'manual');
 }
 // HTTP is deliberate, confined to this host, and never followed by another protocol.
-for(const value of [undefined,"false","TRUE","1",true," true "])assert.equal(api.klimaTransport({KLIMA_ALLOW_HTTP:value}),"https");
-assert.equal(api.klimaTransport({KLIMA_ALLOW_HTTP:"true"}),"http");
+for(const [value,setting] of [[undefined,"missing"],[false,"disabled"],[" false ","disabled"],["1","invalid"],[{}, "invalid"],["","invalid"],[{get:async()=>{throw Error("binding unavailable");}},"unreadable"]]){
+ const env={KLIMA_ALLOW_HTTP:value};assert.equal(await api.klimaTransport(env),"https");assert.equal((await api.klimaTransportConfig(env)).setting,setting);
+}
+for(const value of [true,"true","TRUE"," true ",{get:async()=>"true"}]){
+ const env={KLIMA_ALLOW_HTTP:value};assert.equal(await api.klimaTransport(env),"http");assert.equal((await api.klimaTransportConfig(env)).setting,"enabled");
+}
+assert.match(source,/http_setting:klimaMode.setting/);
 for(const code of [204,302,526]){
   const before=requests.length;status=code;
   await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123',KLIMA_ALLOW_HTTP:'true'},packet,epoch);

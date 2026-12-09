@@ -2521,12 +2521,13 @@ export default {
       try {
         const meta = await readMetaMap(env,["network_openweather_status_v1","network_vweather_status_v1","network_klima_status_v1"]);
         const decode = key => { try { return JSON.parse(meta[key] || "null"); } catch (_) { return null; } };
+        const klimaMode=await klimaTransportConfig(env);
         return json({
           iewn:{feed:"/realtime.txt",membership:"unverified"},
           windfinder:{state:"provider_approval_required"},
           openweather:{configured:Boolean((await readSecret(env.OPENWEATHER_STATION_ID)) && (await readSecret(env.OPENWEATHER_API_KEY))),last_attempt:decode("network_openweather_status_v1")},
           vweather:{configured:Boolean((await readSecret(env.VWEATHER_STATION_ID)) && (await readSecret(env.VWEATHER_STATION_KEY))),last_attempt:decode("network_vweather_status_v1")},
-          klima:{configured:klimaPathValid(await readSecret(env.KLIMA_UPLOAD_PATH)),transport:klimaTransport(env),last_attempt:decode("network_klima_status_v1")}
+          klima:{configured:klimaPathValid(await readSecret(env.KLIMA_UPLOAD_PATH)),transport:klimaMode.transport,http_setting:klimaMode.setting,last_attempt:decode("network_klima_status_v1")}
         },200,{"Cache-Control":"no-store"});
       } catch (_) { return json({error:"Network status unavailable"},503,{"Cache-Control":"no-store"}); }
     }
@@ -10465,9 +10466,20 @@ async function publishAdditionalNetworks(env,syncResult) {
 function klimaPathValid(path) {
   return typeof path==="string" && /^\/api\/eco\/[A-Za-z0-9_-]+$/.test(path);
 }
-// Plain HTTP is permitted only with an explicit text binding; never automatic fallback.
-function klimaTransport(env) {
-  return env?.KLIMA_ALLOW_HTTP==="true"?"http":"https";
+// Explicit true only; accept Cloudflare text, JSON boolean, or secret-store binding.
+async function klimaTransportConfig(env) {
+  let value=env?.KLIMA_ALLOW_HTTP;
+  if(value===undefined||value===null)return {transport:"https",setting:"missing"};
+  try {
+    if(typeof value==="object"&&typeof value.get==="function")value=await value.get();
+    const normalized=typeof value==="string"?value.trim().toLowerCase():value;
+    if(normalized===true||normalized==="true")return {transport:"http",setting:"enabled"};
+    if(normalized===false||normalized==="false")return {transport:"https",setting:"disabled"};
+    return {transport:"https",setting:"invalid"};
+  } catch {return {transport:"https",setting:"unreadable"};}
+}
+async function klimaTransport(env) {
+  return (await klimaTransportConfig(env)).transport;
 }
 function klimaParameters(payload, epoch) {
   const params=new URLSearchParams();
@@ -10487,7 +10499,7 @@ function scheduleKlimaFromGateway(ctx,env,liveReading,payload,epoch) {
 async function publishKlima(env,payload,epoch) {
   const path=await readSecret(env.KLIMA_UPLOAD_PATH);
   if(!klimaPathValid(path))return;
-  const transport=klimaTransport(env);
+  const transport=await klimaTransport(env);
   const now=Math.floor(Date.now()/1000);
   if(!Number.isFinite(epoch)||epoch<=0||epoch>now+90||now-epoch>300)return;
   const lastKey="network_klima_accepted_epoch_v1",statusKey="network_klima_status_v1";
