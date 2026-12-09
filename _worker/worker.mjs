@@ -10460,7 +10460,8 @@ async function publishAdditionalNetworks(env,syncResult) {
 }
 
 /* Klima: independent Ecowitt relay; no changes to gateway configuration.
- * Never forward device PASSKEY/MAC, indoor readings, or unrecognized fields.
+ * Never forward the real device PASSKEY/MAC, indoor readings, or unrecognized fields.
+ * Klima receives a separate stable pseudonymous protocol identifier.
  * Traditional (WH40H) rain fields only; piezo rain is not substituted.
  */
 function klimaPathValid(path) {
@@ -10480,6 +10481,15 @@ async function klimaTransportConfig(env) {
 }
 async function klimaTransport(env) {
   return (await klimaTransportConfig(env)).transport;
+}
+// The provider already receives its private upload path. Derive a separate
+// identifier from that path, not from the gateway MAC or its authentication key.
+// This is an Ecowitt-compatible identifier, not a new authentication credential.
+async function klimaSyntheticPasskey(path) {
+  if(!klimaPathValid(path))throw Error("Invalid Klima path");
+  const bytes=new TextEncoder().encode("parknacross-klima-ecowitt-identifier-v1:"+path);
+  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+  return Array.from(digest.subarray(0,16),byte=>byte.toString(16).padStart(2,"0")).join("").toUpperCase();
 }
 function klimaParameters(payload, epoch) {
   const params=new URLSearchParams();
@@ -10508,7 +10518,7 @@ function klimaErrorSummary(text) {
   const allowed=["passkey","stationtype","model","mac","station_id","stationid","api_key","apikey","dateutc","tempf","humidity","baromrelin","baromabsin","winddir","windspeedmph","windgustmph","rainratein","dailyrainin","solarradiation","uv","softwaretype"];
   return {category,mentioned_fields:allowed.filter(key=>new RegExp("(^|[^a-z0-9_])"+key+"([^a-z0-9_]|$)").test(lower))};
 }
-function klimaRelayVersion(){return "20261209-klima-checkpoint-v2";}
+function klimaRelayVersion(){return "20261209-klima-passkey-v3";}
 async function klimaErrorDetails(response,signal,timeoutMs=2000) {
   const unavailable={category:"body_unavailable",mentioned_fields:[]};
   let reader,timer,abortHandler;
@@ -10554,6 +10564,8 @@ async function publishKlima(env,payload,epoch) {
   if(epoch<=previous||epoch-previous<55)return;
   const params=klimaParameters(payload,epoch);
   if(!params.has("tempf")&&!params.has("windspeedmph")&&!params.has("humidity")&&!params.has("baromrelin"))return;
+  // Add only the reported missing protocol field; retain standard UTC formatting.
+  params.set("PASSKEY",await klimaSyntheticPasskey(path));
   const startedAt=new Date().toISOString();
   const fields=[...params.keys()];
   const save=(state,http_status=null,reason=null,details=null)=>writeMeta(env,{
