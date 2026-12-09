@@ -10500,9 +10500,9 @@ async function publishKlima(env,payload,epoch) {
     // HTTPS only: never expose the station-specific path in plaintext or redirects.
     response=await fetch("https://ingest.klimaweather.app"+path,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params.toString(),redirect:"manual",signal:AbortSignal.timeout(10000)});
     const state=response.ok?"accepted_not_display_verified":"error";
-    const reason=response.ok?null:response.status>=300&&response.status<400?"redirect_not_followed":response.status===401||response.status===403?"authentication_rejected":"provider_http_error";
+    const reason=response.ok?null:response.status>=300&&response.status<400?"redirect_not_followed":response.status===401||response.status===403?"authentication_rejected":response.status===526?"provider_tls_certificate_invalid":response.status===525?"provider_tls_handshake_failed":"provider_http_error";
     await save(state,response.status,reason);
   } catch(error) {
-    await save("error",response?.status??null,error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":"connection_or_storage_failed").catch(()=>{});
+    await save("error",response?.status??null,error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":/tls|ssl|certificate|handshake/i.test(String(error?.message||""))?"tls_connection_failed":"connection_or_storage_failed").catch(()=>{});
   }
 }
