@@ -2526,7 +2526,7 @@ export default {
           windfinder:{state:"provider_approval_required"},
           openweather:{configured:Boolean((await readSecret(env.OPENWEATHER_STATION_ID)) && (await readSecret(env.OPENWEATHER_API_KEY))),last_attempt:decode("network_openweather_status_v1")},
           vweather:{configured:Boolean((await readSecret(env.VWEATHER_STATION_ID)) && (await readSecret(env.VWEATHER_STATION_KEY))),last_attempt:decode("network_vweather_status_v1")},
-          klima:{configured:klimaPathValid(await readSecret(env.KLIMA_UPLOAD_PATH)),last_attempt:decode("network_klima_status_v1")}
+          klima:{configured:klimaPathValid(await readSecret(env.KLIMA_UPLOAD_PATH)),transport:klimaTransport(env),last_attempt:decode("network_klima_status_v1")}
         },200,{"Cache-Control":"no-store"});
       } catch (_) { return json({error:"Network status unavailable"},503,{"Cache-Control":"no-store"}); }
     }
@@ -10465,6 +10465,10 @@ async function publishAdditionalNetworks(env,syncResult) {
 function klimaPathValid(path) {
   return typeof path==="string" && /^\/api\/eco\/[A-Za-z0-9_-]+$/.test(path);
 }
+// Plain HTTP is permitted only with an explicit text binding; never automatic fallback.
+function klimaTransport(env) {
+  return env?.KLIMA_ALLOW_HTTP==="true"?"http":"https";
+}
 function klimaParameters(payload, epoch) {
   const params=new URLSearchParams();
   const fields=["tempf","humidity","baromrelin","baromabsin","winddir","windspeedmph","windgustmph","maxdailygust","solarradiation","uv","rainratein","eventrainin","hourlyrainin","dailyrainin","weeklyrainin","monthlyrainin","yearlyrainin","totalrainin"];
@@ -10483,6 +10487,7 @@ function scheduleKlimaFromGateway(ctx,env,liveReading,payload,epoch) {
 async function publishKlima(env,payload,epoch) {
   const path=await readSecret(env.KLIMA_UPLOAD_PATH);
   if(!klimaPathValid(path))return;
+  const transport=klimaTransport(env);
   const now=Math.floor(Date.now()/1000);
   if(!Number.isFinite(epoch)||epoch<=0||epoch>now+90||now-epoch>300)return;
   const lastKey="network_klima_accepted_epoch_v1",statusKey="network_klima_status_v1";
@@ -10492,13 +10497,13 @@ async function publishKlima(env,payload,epoch) {
   const params=klimaParameters(payload,epoch);
   if(!params.has("tempf")&&!params.has("windspeedmph")&&!params.has("humidity")&&!params.has("baromrelin"))return;
   const save=(state,http_status=null,reason=null)=>writeMeta(env,{
-    [statusKey]:JSON.stringify({state,at:new Date().toISOString(),observation_epoch:epoch,http_status,reason}),
+    [statusKey]:JSON.stringify({state,at:new Date().toISOString(),observation_epoch:epoch,http_status,reason,transport}),
     ...(state==="accepted_not_display_verified"?{[lastKey]:epoch}:{})
   });
   let response;
   try {
-    // HTTPS only: never expose the station-specific path in plaintext or redirects.
-    response=await fetch("https://ingest.klimaweather.app"+path,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params.toString(),redirect:"manual",signal:AbortSignal.timeout(10000)});
+    // Explicit opt-in HTTP mode is Klima-only. Never follow redirects or fall back between protocols.
+    response=await fetch(transport+"://ingest.klimaweather.app"+path,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params.toString(),redirect:"manual",signal:AbortSignal.timeout(10000)});
     const state=response.ok?"accepted_not_display_verified":"error";
     const reason=response.ok?null:response.status>=300&&response.status<400?"redirect_not_followed":response.status===401||response.status===403?"authentication_rejected":response.status===526?"provider_tls_certificate_invalid":response.status===525?"provider_tls_handshake_failed":"provider_http_error";
     await save(state,response.status,reason);

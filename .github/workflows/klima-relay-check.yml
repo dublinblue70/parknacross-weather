@@ -4,9 +4,11 @@ on:
     paths:
       - '_worker/worker.mjs'
       - 'tests/klima-relay.test.mjs'
+      - 'klima-status.js'
+      - 'tests/additional-networks.test.mjs'
       - '.github/workflows/klima-relay-check.yml'
   push:
-    branches: [main, 'codex/klima-weather-relay', 'codex/klima-isolated-release']
+    branches: [main, 'codex/klima-weather-relay', 'codex/klima-isolated-release', 'codex/klima-http-opt-in']
   workflow_dispatch:
 permissions:
   contents: read
