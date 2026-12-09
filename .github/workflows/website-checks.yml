@@ -49,7 +49,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run test:release-browser -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4 --reporter=list,json --trace=retain-on-failure --screenshot=only-on-failure
+      - run: npm run test:release-browser -- --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/4 --reporter=list,json --trace=retain-on-failure
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/release-report.json
       - uses: actions/upload-artifact@v4
@@ -75,7 +75,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: npm run test:pwa-browser -- --project=${{ matrix.browser }} --reporter=list,json --trace=retain-on-failure --screenshot=only-on-failure
+      - run: npm run test:pwa-browser -- --project=${{ matrix.browser }} --reporter=list,json --trace=retain-on-failure
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/pwa-report.json
       - uses: actions/upload-artifact@v4
