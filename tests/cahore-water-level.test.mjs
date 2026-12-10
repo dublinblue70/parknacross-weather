@@ -12,7 +12,7 @@ assert.ok(html.indexOf('id="cahoreWaterHeading"')<html.indexOf('Water safety</sp
 assert.match(html,/>Observed · Local water level<\/span>/, "Cahore badge should be clear to visitors");
 assert.doesNotMatch(html,/>Measured · staff gauge<\/span>/, "Old technical badge wording is removed");
 assert.match(html,/local staff-gauge zero/);
-assert.match(html,/not chart datum or predicted Arklow tide heights/);
+assert.match(html,/not chart datum or predicted Courtown tide heights/);
 assert.match(html,/WaterLevel\.ie/);
 assert.match(html,/CC BY 4\.0/);
 assert.match(html,/cahore-waterlevel\.js\?v=/);

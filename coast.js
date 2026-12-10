@@ -102,7 +102,37 @@
    node.dataset.state=stale?"old":"normal";
    node.textContent=ms===null?"Prediction update time unavailable":`Updated ${stamp}${stale?" · check freshness":""}`;
  }
- async function loadTides(){try{const t=await get("/marine/tides?station=Arklow"),a=(t.events||[]).filter(x=>x&&x.time&&Number.isFinite(new Date(x.time).getTime())).sort((x,y)=>new Date(x.time)-new Date(y.time));if(!a.length){set("tideFreshness","Tide predictions unavailable");$("tideFreshness").dataset.state="old";set("nextTide","Unavailable");set("nextTideTime","No Arklow tide predictions returned");$("tideList").textContent="Arklow tide predictions are temporarily unavailable.";swimState.tide="Arklow tide prediction unavailable";renderSwimSummary();return;}renderTideFreshness(t);const now=new Date(),previous=[...a].reverse().find(x=>new Date(x.time)<=now)||null,next=a.find(x=>new Date(x.time)>now)||null;let state="--";if(previous)state=previous.type==="low"?"Rising ↑":"Falling ↓";else if(next)state=next.type==="high"?"Rising ↑":"Falling ↓";set("nextTide",state);if(next){const label=next.type==="high"?"High":"Low",until=duration(new Date(next.time)-now),height=usable(next.height_m)?` · ${n(next.height_m,2)} m`:"";const time=new Date(next.time).toLocaleTimeString("en-IE",timeOpts);set("nextTideTime",`${label} ${time} · in ${until}${height}`);swimState.tide=`Arklow tide ${state.replace(/[↑↓]/g,"").trim().toLowerCase()} toward ${label.toLowerCase()} water at ${time}`;}else{set("nextTideTime","Arklow prediction · next event unavailable");swimState.tide="next tide prediction unavailable";}$("tideList").innerHTML=a.filter(x=>new Date(x.time)>now-6*3600000).slice(0,8).map(x=>`<article class="tide-item"><span>${new Date(x.time).toLocaleDateString("en-IE",dateOpts)}</span><strong>${x.type==="high"?"High tide":"Low tide"}</strong><time>${new Date(x.time).toLocaleTimeString("en-IE",timeOpts)}</time><b>${usable(x.height_m)?`${n(x.height_m,2)} m`:"--"}</b></article>`).join("")||"No recent or upcoming Arklow tide predictions returned.";renderSwimSummary();}catch{set("tideFreshness","Tide prediction feed unavailable.");$("tideFreshness").dataset.state="old";set("nextTide","Unavailable");set("nextTideTime","Arklow prediction temporarily unavailable");$("tideList").textContent="Arklow tide predictions are temporarily unavailable.";swimState.tide="tide prediction unavailable";renderSwimSummary();}}
+ // Courtown North Beach model: compute extrema from the actual sampled series.
+ async function courtownTides(){
+   const now=Date.now(),iso=ms=>new Date(ms).toISOString().replace(/\.\d{3}Z$/,"Z");
+   const station="IESEBWC010_0000_0400_MODELLED";
+   const url="https://erddap.marine.ie/erddap/tabledap/imiTidePredictionEpa.json?time,stationID,sea_surface_height&stationID="+encodeURIComponent('"'+station+'"')+"&time%3E="+iso(now-24*3600000)+"&time%3C="+iso(now+72*3600000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),API_TIMEOUT_MS);
+   try{
+     const response=await fetch(url,{cache:"no-store",signal:controller.signal});
+     if(!response.ok)throw new Error("Courtown HTTP "+response.status);
+     const {table}=await response.json(),cols=table?.columnNames||[],ti=cols.indexOf("time"),si=cols.indexOf("stationID"),hi=cols.indexOf("sea_surface_height");
+     if(Math.min(ti,si,hi)<0||!Array.isArray(table?.rows))throw new Error("Invalid Courtown response");
+     const points=table.rows.filter(r=>r[si]===station&&usable(r[hi])).map(r=>({ms:Date.parse(r[ti]),h:Number(r[hi])})).filter(p=>Number.isFinite(p.ms)).sort((a,b)=>a.ms-b.ms);
+     const unique=points.filter((p,i)=>!i||p.ms!==points[i-1].ms);
+     if(unique.length<3||unique[0].ms>now-12*3600000||unique[unique.length-1].ms<now+48*3600000)throw new Error("Incomplete Courtown coverage");
+     const gaps=unique.slice(1).map((p,i)=>p.ms-unique[i].ms).sort((a,b)=>a-b),cadence=gaps[Math.floor(gaps.length/2)];
+     if(!cadence||cadence>3600000||gaps[gaps.length-1]>cadence*1.5)throw new Error("Courtown sampling gap");
+     const events=[];
+     for(let i=1;i<unique.length-1;){
+       let j=i;while(j+1<unique.length&&unique[j+1].h===unique[i].h)j++;
+       if(j<unique.length-1){
+         const before=unique[i-1].h,h=unique[i].h,after=unique[j+1].h;
+         const type=h>before&&h>after?"high":h<before&&h<after?"low":null;
+         if(type)events.push({time:new Date(unique[Math.floor((i+j)/2)].ms).toISOString(),type,height_m:h});
+       }
+       i=j+1;
+     }
+     if(!events.some(e=>Date.parse(e.time)<=now)||!events.some(e=>Date.parse(e.time)>now))throw new Error("Courtown tide extrema unavailable");
+     return {events,updated_at:new Date().toISOString()};
+   }finally{clearTimeout(timer)}
+ }
+ async function loadTides(){try{const t=await courtownTides(),a=(t.events||[]).filter(x=>x&&x.time&&Number.isFinite(new Date(x.time).getTime())).sort((x,y)=>new Date(x.time)-new Date(y.time));if(!a.length){set("tideFreshness","Tide predictions unavailable");$("tideFreshness").dataset.state="old";set("nextTide","Unavailable");set("nextTideTime","No Courtown tide predictions returned");$("tideList").textContent="Courtown tide predictions are temporarily unavailable.";swimState.tide="Courtown tide prediction unavailable";renderSwimSummary();return;}renderTideFreshness(t);const now=new Date(),previous=[...a].reverse().find(x=>new Date(x.time)<=now)||null,next=a.find(x=>new Date(x.time)>now)||null;let state="--";if(previous)state=previous.type==="low"?"Rising ↑":"Falling ↓";else if(next)state=next.type==="high"?"Rising ↑":"Falling ↓";set("nextTide",state);if(next){const label=next.type==="high"?"High":"Low",until=duration(new Date(next.time)-now),height=usable(next.height_m)?` · ${n(next.height_m,2)} m`:"";const time=new Date(next.time).toLocaleTimeString("en-IE",timeOpts);set("nextTideTime",`${label} ${time} · in ${until}${height}`);swimState.tide=`Courtown tide ${state.replace(/[↑↓]/g,"").trim().toLowerCase()} toward ${label.toLowerCase()} water at ${time}`;}else{set("nextTideTime","Courtown prediction · next event unavailable");swimState.tide="next tide prediction unavailable";}$("tideList").innerHTML=a.filter(x=>new Date(x.time)>now-6*3600000).slice(0,8).map(x=>`<article class="tide-item"><span>${new Date(x.time).toLocaleDateString("en-IE",dateOpts)}</span><strong>${x.type==="high"?"High tide":"Low tide"}</strong><time>${new Date(x.time).toLocaleTimeString("en-IE",timeOpts)}</time><b>${usable(x.height_m)?`${n(x.height_m,2)} m`:"--"}</b></article>`).join("")||"No recent or upcoming Courtown tide predictions returned.";renderSwimSummary();}catch{set("tideFreshness","Tide prediction feed unavailable.");$("tideFreshness").dataset.state="old";set("nextTide","Unavailable");set("nextTideTime","Courtown prediction temporarily unavailable");$("tideList").textContent="Courtown tide predictions are temporarily unavailable.";swimState.tide="tide prediction unavailable";renderSwimSummary();}}
  document.addEventListener("DOMContentLoaded",()=>{set("year",new Date().getFullYear());loadCurrent();loadMarine();loadTides();loadSeaTemperature();(window.ParknacrossRefresh?.every || setInterval)(loadCurrent,60*1000);(window.ParknacrossRefresh?.every || setInterval)(loadMarine,15*60*1000);(window.ParknacrossRefresh?.every || setInterval)(loadTides,30*60*1000);(window.ParknacrossRefresh?.every || setInterval)(loadSeaTemperature,30*60*1000);(window.ParknacrossRefresh?.every || setInterval)(updateLocalFreshness,60*1000);});
 })();
 

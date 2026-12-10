@@ -39,11 +39,11 @@ async function runApi(api) {
 const empty = await runApi(async url => ({
   ok: true,
   async json() {
-    if (url.includes("/marine/tides")) return { events: [] };
+    if (url.includes("imiTidePredictionEpa.json")) return { events: [] };
     return {};
   }
 }));
-assert.equal(empty.get("tideList").textContent, "Arklow tide predictions are temporarily unavailable.");
+assert.equal(empty.get("tideList").textContent, "Courtown tide predictions are temporarily unavailable.");
 assert.notEqual(empty.get("tideList").textContent, "Loading tide predictions…");
 assert.equal(empty.get("localSeaTemp").textContent, "Unavailable");
 assert.equal(empty.get("coastWarn").textContent, "Marine warning status unavailable");
@@ -56,7 +56,7 @@ assert.equal(failed.get("coastWarn").textContent, "Marine warning status unavail
 
 const calm = await runApi(async url => ({ok:true,async json(){
   if(url.endsWith("/current"))return {epoch:Date.now()/1000,wind_speed_kmh:0,wind_gust_kmh:0,wind_direction_deg:270};
-  if(url.includes("/marine/tides"))return {events:[]};
+  if(url.includes("imiTidePredictionEpa.json"))return {events:[]};
   return {};
 }}));
 assert.match(calm.get("coastDir").textContent,/Calm · direction unavailable/);
@@ -66,7 +66,7 @@ assert.match(calm.get("swimSummary").textContent,/calm wind 0\.0 km\/h · direct
 
 const light = await runApi(async url => ({ok:true,async json(){
   if(url.endsWith("/current"))return {epoch:Date.now()/1000,wind_speed_kmh:1.8,wind_gust_kmh:4.7,wind_direction_deg:99};
-  if(url.includes("/marine/tides"))return {events:[]};
+  if(url.includes("imiTidePredictionEpa.json"))return {events:[]};
   return {};
 }}));
 assert.match(light.get("coastDir").textContent,/Light \/ variable/);
@@ -75,16 +75,23 @@ assert.match(light.get("swimSummary").textContent,/direction unreliable/);
 assert.doesNotMatch(light.get("swimSummary").textContent,/onshore|offshore/i);
 
 const predicted = await runApi(async url => ({ok:true,async json(){
-  if(url.includes("/marine/tides"))return {events:[
-    {time:new Date(Date.now()-60*60*1000).toISOString(),type:"low",height_m:-0.09},
-    {time:new Date(Date.now()+4*60*60*1000).toISOString(),type:"high",height_m:0.46}
-  ]};
+  if(url.includes("imiTidePredictionEpa.json")){
+    assert.match(url,/IESEBWC010_0000_0400_MODELLED/);
+    const now=Date.now(),rows=[];
+    for(let i=-144;i<=432;i++){
+      const phase=((i+6)%60+60)%60;
+      const h=phase<=30?-0.09+0.55*phase/30:0.46-0.55*(phase-30)/30;
+      rows.push([new Date(now+i*600000).toISOString(),"IESEBWC010_0000_0400_MODELLED",Number(h.toFixed(5))]);
+    }
+    return {table:{columnNames:["time","stationID","sea_surface_height"],rows}};
+  }
   return {};
 }}));
 assert.match(predicted.get("tideList").innerHTML,/0\.46 m/);
 assert.match(predicted.get("tideList").innerHTML,/-0\.09 m/);
 assert.doesNotMatch(predicted.get("tideList").innerHTML,/OD Malin/);
 assert.match(predicted.get("nextTideTime").textContent,/0\.46 m/);
+assert.match(predicted.get("swimSummary").textContent,/Courtown tide rising/i);
 assert.doesNotMatch(predicted.get("nextTideTime").textContent,/OD Malin/);
 
 const localOnly=await runApi(async url=>({ok:true,async json(){
@@ -95,7 +102,7 @@ const localOnly=await runApi(async url=>({ok:true,async json(){
     local_area:{area:"Belfast Lough to Mizen Head",wind:"Whole coast"},
     outlook:{text:"Generic nationwide outlook"}
   };
-  if(url.includes("/marine/tides"))return {events:[]};
+  if(url.includes("imiTidePredictionEpa.json"))return {events:[]};
   if(url.includes("/marine/sea-temperature"))return {
     local_model:{sea_surface_temperature_c:13.2,model_time:new Date().toISOString()},
     m2_observation_available:true,
