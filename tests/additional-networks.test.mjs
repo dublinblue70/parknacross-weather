@@ -26,7 +26,8 @@ assert.equal((pending.match(/<article class="station-external-network"/g)||[]).l
 assert.ok(!pending.includes("KLIMA Weather"));
 assert.ok(active.includes("KLIMA Weather"));
 assert.ok(active.includes('href="https://www.klimaweather.app/en/map"'));
-assert.ok(active.includes("Connected · checking upload status"));
+assert.match(active,/<h2 id="stationKlimaTitle">KLIMA Weather<\/h2>/);
+assert.ok(!active.includes("Connected · checking upload status"));
 assert.ok(!pending.includes("VWeatherStation"));
 assert.ok(!pending.includes("OpenWeatherMap"));
 const activeIds=[...active.matchAll(/<a class="station-external-network-link" id="([^"]+)"/g)].map(match=>match[1]);
@@ -39,8 +40,8 @@ assert.ok(!html.includes("openweathermap.org"));
 assert.ok(!active.includes("appid="));
 assert.match(html,/id="pendingNetworksHeading">In preparation/);
 assert.match(html,/Station observations are not yet published/);
-assert.match(html,/id="klimaNetworkStatus" role="status"/);
-assert.match(html,/klima-status\.js\?v=/);
+assert.doesNotMatch(html,/id="klimaNetworkStatus"/);
+assert.doesNotMatch(html,/klima-status\.js\?v=/);
 const ui=fs.readFileSync(new URL('../klima-status.js',import.meta.url),'utf8');
 const now=Math.floor(Date.now()/1000),ok={state:'accepted_not_display_verified',transport:'http',observation_epoch:now};
 for(const [k,pattern] of [[{configured:true,transport:"https",last_attempt:{...ok,transport:"https",http_status:201}},/acknowledged · public display unverified/],[undefined,/awaiting Worker/],[{configured:false},/setup pending/],[{configured:true,transport:'http'},/awaiting upload/],[{configured:true,transport:'http',last_attempt:{state:'error',http_status:526,transport:'http'}},/HTTP 526/],[{configured:true,transport:'http',last_attempt:ok},/acknowledged · public display unverified/],[{configured:true,transport:'http',last_attempt:{...ok,observation_epoch:now-600}},/stale/],[{configured:true,transport:'https',last_attempt:ok},/awaiting upload/]]){
