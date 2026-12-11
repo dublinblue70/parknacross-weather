@@ -10467,14 +10467,14 @@ async function publishAdditionalNetworks(env,syncResult) {
 function klimaPathValid(path) {
   return typeof path==="string" && /^\/api\/eco\/[A-Za-z0-9_-]+$/.test(path);
 }
-// Explicit true only; accept Cloudflare text, JSON boolean, or secret-store binding.
+// HTTPS is mandatory. Report legacy HTTP opt-in as retired without honoring it.
 async function klimaTransportConfig(env) {
   let value=env?.KLIMA_ALLOW_HTTP;
   if(value===undefined||value===null)return {transport:"https",setting:"missing"};
   try {
     if(typeof value==="object"&&typeof value.get==="function")value=await value.get();
     const normalized=typeof value==="string"?value.trim().toLowerCase():value;
-    if(normalized===true||normalized==="true")return {transport:"http",setting:"enabled"};
+    if(normalized===true||normalized==="true")return {transport:"https",setting:"retired"};
     if(normalized===false||normalized==="false")return {transport:"https",setting:"disabled"};
     return {transport:"https",setting:"invalid"};
   } catch {return {transport:"https",setting:"unreadable"};}
@@ -10518,7 +10518,7 @@ function klimaErrorSummary(text) {
   const allowed=["passkey","stationtype","model","mac","station_id","stationid","api_key","apikey","dateutc","tempf","humidity","baromrelin","baromabsin","winddir","windspeedmph","windgustmph","rainratein","dailyrainin","solarradiation","uv","softwaretype"];
   return {category,mentioned_fields:allowed.filter(key=>new RegExp("(^|[^a-z0-9_])"+key+"([^a-z0-9_]|$)").test(lower))};
 }
-function klimaRelayVersion(){return "20261209-klima-passkey-v3";}
+function klimaRelayVersion(){return "20261211-klima-https-v4";}
 async function klimaErrorDetails(response,signal,timeoutMs=2000) {
   const unavailable={category:"body_unavailable",mentioned_fields:[]};
   let reader,timer,abortHandler;
@@ -10576,9 +10576,9 @@ async function publishKlima(env,payload,epoch) {
   await writeMeta(env,{"network_klima_started_v1":JSON.stringify({at:startedAt,observation_epoch:epoch,transport,relay_version:klimaRelayVersion(),sent_fields:fields})}).catch(()=>console.warn("Klima start checkpoint unavailable"));
   let response;
   try {
-    // Explicit opt-in HTTP mode is Klima-only. Never follow redirects or fall back between protocols.
+    // HTTPS only, even when the legacy HTTP opt-in binding is still present. Never follow redirects.
     const signal=AbortSignal.timeout(10000);
-    response=await fetch(transport+"://ingest.klimaweather.app"+path,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params.toString(),redirect:"manual",signal});
+    response=await fetch("https://ingest.klimaweather.app"+path,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:params.toString(),redirect:"manual",signal});
     const state=response.ok?"accepted_not_display_verified":"error";
     const reason=response.ok?null:response.status>=300&&response.status<400?"redirect_not_followed":response.status===401||response.status===403?"authentication_rejected":response.status===526?"provider_tls_certificate_invalid":response.status===525?"provider_tls_handshake_failed":"provider_http_error";
     const inspect=[400,401,403,404,415,422].includes(response.status);

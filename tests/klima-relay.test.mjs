@@ -27,6 +27,8 @@ await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123'},packet,epoch-600)
 await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123'},packet,epoch);
 assert.equal(requests[0].url,'https://ingest.klimaweather.app/api/eco/test_123');assert.equal(requests[0].options.redirect,'manual');
 assert.equal(new URLSearchParams(requests[0].options.body).get('PASSKEY'),synthetic);
+assert.equal(new URLSearchParams(requests[0].options.body).get('dateutc'),new Date(epoch*1000).toISOString().slice(0,19).replace('T',' '));
+assert.equal(requests[0].options.headers['Content-Type'],'application/x-www-form-urlencoded');
 assert.equal(JSON.parse(writes.at(-1).network_klima_status_v1).state,'accepted_not_display_verified');
 assert.equal(writes.at(-1).network_klima_accepted_epoch_v1,epoch);
 previous=epoch;await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123'},packet,epoch);assert.equal(requests.length,1);
@@ -40,12 +42,12 @@ for(const [code,reason] of [[526,'provider_tls_certificate_invalid'],[525,'provi
   assert.equal(last.network_klima_accepted_epoch_v1,undefined);
   assert.equal(requests.length,before+1);assert.match(requests.at(-1).url,/^https:\/\//);assert.equal(requests.at(-1).options.redirect,'manual');
 }
-// HTTP is deliberate, confined to this host, and never followed by another protocol.
+// Legacy HTTP opt-in is retired: every setting must use HTTPS.
 for(const [value,setting] of [[undefined,"missing"],[false,"disabled"],[" false ","disabled"],["1","invalid"],[{}, "invalid"],["","invalid"],[{get:async()=>{throw Error("binding unavailable");}},"unreadable"]]){
  const env={KLIMA_ALLOW_HTTP:value};assert.equal(await api.klimaTransport(env),"https");assert.equal((await api.klimaTransportConfig(env)).setting,setting);
 }
 for(const value of [true,"true","TRUE"," true ",{get:async()=>"true"}]){
- const env={KLIMA_ALLOW_HTTP:value};assert.equal(await api.klimaTransport(env),"http");assert.equal((await api.klimaTransportConfig(env)).setting,"enabled");
+ const env={KLIMA_ALLOW_HTTP:value};assert.equal(await api.klimaTransport(env),"https");assert.equal((await api.klimaTransportConfig(env)).setting,"retired");
 }
 assert.match(source,/http_setting:klimaMode.setting/);
 for(const code of [204,302,526]){
@@ -53,8 +55,8 @@ for(const code of [204,302,526]){
   await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123',KLIMA_ALLOW_HTTP:'true'},packet,epoch);
   assert.equal(requests.length,before+1);
   const req=requests.at(-1),attempt=JSON.parse(writes.at(-1).network_klima_status_v1);
-  assert.equal(req.url,'http://ingest.klimaweather.app/api/eco/test_123');
-  assert.equal(req.options.redirect,'manual');assert.equal(attempt.transport,'http');assert.equal(attempt.http_status,code);
+  assert.equal(req.url,'https://ingest.klimaweather.app/api/eco/test_123');
+  assert.equal(req.options.redirect,'manual');assert.equal(attempt.transport,'https');assert.equal(attempt.http_status,code);
   assert.equal(attempt.state,code===204?'accepted_not_display_verified':'error');
   const body=new URLSearchParams(req.options.body);
   assert.equal(body.get('PASSKEY'),synthetic);
@@ -100,14 +102,14 @@ customBody={getReader:()=>({read:async()=>{
  readStarted=true;
  const a=JSON.parse(writes.at(-1).network_klima_status_v1);
  assert.equal(a.http_status,400);assert.equal(a.error_details.category,'body_pending');
- assert.equal(a.relay_version,'20261209-klima-passkey-v3');
+ assert.equal(a.relay_version,'20261211-klima-https-v4');
  return {done:true};
 },cancel:async()=>{}})};
 const beforeCheckpoint=writes.length;
 await api.publishKlima({KLIMA_UPLOAD_PATH:'/api/eco/test_123'},packet,epoch);
 assert.ok(readStarted);
 assert.ok(writes[beforeCheckpoint].network_klima_started_v1);
-assert.equal(JSON.parse(writes[beforeCheckpoint].network_klima_started_v1).relay_version,'20261209-klima-passkey-v3');
+assert.equal(JSON.parse(writes[beforeCheckpoint].network_klima_started_v1).relay_version,'20261211-klima-https-v4');
 assert.equal(JSON.parse(writes.at(-1).network_klima_status_v1).http_status,400);
 customBody=null;
 const stalled={body:{getReader:()=>({read:()=>new Promise(()=>{}),cancel:()=>new Promise(()=>{})})}};
