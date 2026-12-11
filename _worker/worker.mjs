@@ -2522,12 +2522,13 @@ export default {
         const meta = await readMetaMap(env,["network_openweather_status_v1","network_vweather_status_v1","network_klima_status_v1","network_klima_started_v1"]);
         const decode = key => { try { return JSON.parse(meta[key] || "null"); } catch (_) { return null; } };
         const klimaMode=await klimaTransportConfig(env);
+        const klimaPath=await readSecret(env.KLIMA_UPLOAD_PATH);
         return json({
           iewn:{feed:"/realtime.txt",membership:"unverified"},
           windfinder:{state:"provider_approval_required"},
           openweather:{configured:Boolean((await readSecret(env.OPENWEATHER_STATION_ID)) && (await readSecret(env.OPENWEATHER_API_KEY))),last_attempt:decode("network_openweather_status_v1")},
           vweather:{configured:Boolean((await readSecret(env.VWEATHER_STATION_ID)) && (await readSecret(env.VWEATHER_STATION_KEY))),last_attempt:decode("network_vweather_status_v1")},
-          klima:{configured:klimaPathValid(await readSecret(env.KLIMA_UPLOAD_PATH)),transport:klimaMode.transport,http_setting:klimaMode.setting,relay_version:klimaRelayVersion(),last_started:decode("network_klima_started_v1"),last_attempt:decode("network_klima_status_v1")}
+          klima:{configured:klimaPathValid(klimaPath),token_length:klimaTokenLength(klimaPath),transport:klimaMode.transport,http_setting:klimaMode.setting,relay_version:klimaRelayVersion(),last_started:decode("network_klima_started_v1"),last_attempt:decode("network_klima_status_v1")}
         },200,{"Cache-Control":"no-store"});
       } catch (_) { return json({error:"Network status unavailable"},503,{"Cache-Control":"no-store"}); }
     }
@@ -10465,7 +10466,12 @@ async function publishAdditionalNetworks(env,syncResult) {
  * Traditional (WH40H) rain fields only; piezo rain is not substituted.
  */
 function klimaPathValid(path) {
-  return typeof path==="string" && /^\/api\/eco\/[A-Za-z0-9_-]+$/.test(path);
+  return klimaTokenLength(path)===8;
+}
+// Only the length of a well-formed path segment is exposed, never the token.
+function klimaTokenLength(path) {
+  const match=typeof path==="string"?/^\/api\/eco\/([A-Za-z0-9_-]+)$/.exec(path):null;
+  return match?match[1].length:null;
 }
 // HTTPS is mandatory. Report legacy HTTP opt-in as retired without honoring it.
 async function klimaTransportConfig(env) {
@@ -10518,7 +10524,7 @@ function klimaErrorSummary(text) {
   const allowed=["passkey","stationtype","model","mac","station_id","stationid","api_key","apikey","dateutc","tempf","humidity","baromrelin","baromabsin","winddir","windspeedmph","windgustmph","rainratein","dailyrainin","solarradiation","uv","softwaretype"];
   return {category,mentioned_fields:allowed.filter(key=>new RegExp("(^|[^a-z0-9_])"+key+"([^a-z0-9_]|$)").test(lower))};
 }
-function klimaRelayVersion(){return "20261211-klima-https-v4";}
+function klimaRelayVersion(){return "20261211-klima-token-v5";}
 async function klimaErrorDetails(response,signal,timeoutMs=2000) {
   const unavailable={category:"body_unavailable",mentioned_fields:[]};
   let reader,timer,abortHandler;
@@ -10569,11 +10575,11 @@ async function publishKlima(env,payload,epoch) {
   const startedAt=new Date().toISOString();
   const fields=[...params.keys()];
   const save=(state,http_status=null,reason=null,details=null)=>writeMeta(env,{
-    [statusKey]:JSON.stringify({state,at:new Date().toISOString(),observation_epoch:epoch,http_status,reason,transport,...(details?{error_details:details}:{}),sent_fields:fields,relay_version:klimaRelayVersion(),started_at:startedAt}),
+    [statusKey]:JSON.stringify({state,at:new Date().toISOString(),observation_epoch:epoch,http_status,reason,transport,token_length:8,...(details?{error_details:details}:{}),sent_fields:fields,relay_version:klimaRelayVersion(),started_at:startedAt}),
     ...(state==="accepted_not_display_verified"?{[lastKey]:epoch}:{})
   });
   // Independent checkpoint: the last completed response remains visible while an upload is in flight.
-  await writeMeta(env,{"network_klima_started_v1":JSON.stringify({at:startedAt,observation_epoch:epoch,transport,relay_version:klimaRelayVersion(),sent_fields:fields})}).catch(()=>console.warn("Klima start checkpoint unavailable"));
+  await writeMeta(env,{"network_klima_started_v1":JSON.stringify({at:startedAt,observation_epoch:epoch,transport,token_length:8,relay_version:klimaRelayVersion(),sent_fields:fields})}).catch(()=>console.warn("Klima start checkpoint unavailable"));
   let response;
   try {
     // HTTPS only, even when the legacy HTTP opt-in binding is still present. Never follow redirects.
