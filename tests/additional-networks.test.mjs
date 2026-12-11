@@ -19,17 +19,21 @@ assert.equal(helpers.vweatherParameters('fixture','dummy',missing).has('rainin')
 assert.equal(helpers.iewnRealtimeText(missing).split(' ')[9],'-');
 const html=fs.readFileSync(new URL('../networks.html',import.meta.url),'utf8');
 const active=html.split('id="connectedNetworks"')[1].split('</section>')[0];
-assert.equal((active.match(/<article class="station-external-network"/g)||[]).length,10);
+assert.equal((active.match(/<article class="station-external-network"/g)||[]).length,11);
 assert.ok(active.includes('href="https://vweatherstation.com/pws/station/parknacross/"'));
 const pending=html.split('id="pendingNetworksHeading"')[1].split('</section>')[0];
-assert.equal((pending.match(/<article class="station-external-network"/g)||[]).length,3);
-assert.ok(pending.includes("Klima Weather"));
-assert.ok(pending.includes("live feed awaiting verification"));
-assert.ok(!active.includes("Klima Weather"));
+assert.equal((pending.match(/<article class="station-external-network"/g)||[]).length,2);
+assert.ok(!pending.includes("KLIMA Weather"));
+assert.ok(active.includes("KLIMA Weather"));
+assert.ok(active.includes('href="https://www.klimaweather.app/en/map"'));
+assert.ok(active.includes("Connected · checking upload status"));
 assert.ok(!pending.includes("VWeatherStation"));
 assert.ok(!pending.includes("OpenWeatherMap"));
 const activeIds=[...active.matchAll(/<a class="station-external-network-link" id="([^"]+)"/g)].map(match=>match[1]);
-assert.equal(activeIds[9],"stationVWeatherLink");
+assert.equal(activeIds[0],"stationEcowittLink");
+assert.equal(activeIds[1],"stationKlimaLink");
+assert.equal(activeIds[2],"stationWeatherUndergroundLink");
+assert.equal(activeIds[10],"stationVWeatherLink");
 assert.ok(!html.includes("stationOpenWeatherLink"));
 assert.ok(!html.includes("openweathermap.org"));
 assert.ok(!active.includes("appid="));
@@ -39,7 +43,7 @@ assert.match(html,/id="klimaNetworkStatus" role="status"/);
 assert.match(html,/klima-status\.js\?v=/);
 const ui=fs.readFileSync(new URL('../klima-status.js',import.meta.url),'utf8');
 const now=Math.floor(Date.now()/1000),ok={state:'accepted_not_display_verified',transport:'http',observation_epoch:now};
-for(const [k,pattern] of [[undefined,/awaiting Worker/],[{configured:false},/setup pending/],[{configured:true,transport:'http'},/awaiting upload/],[{configured:true,transport:'http',last_attempt:{state:'error',http_status:526,transport:'http'}},/HTTP 526/],[{configured:true,transport:'http',last_attempt:ok},/acknowledged · public display unverified/],[{configured:true,transport:'http',last_attempt:{...ok,observation_epoch:now-600}},/stale/],[{configured:true,transport:'https',last_attempt:ok},/awaiting upload/]]){
+for(const [k,pattern] of [[{configured:true,transport:"https",last_attempt:{...ok,transport:"https",http_status:201}},/acknowledged · public display unverified/],[undefined,/awaiting Worker/],[{configured:false},/setup pending/],[{configured:true,transport:'http'},/awaiting upload/],[{configured:true,transport:'http',last_attempt:{state:'error',http_status:526,transport:'http'}},/HTTP 526/],[{configured:true,transport:'http',last_attempt:ok},/acknowledged · public display unverified/],[{configured:true,transport:'http',last_attempt:{...ok,observation_epoch:now-600}},/stale/],[{configured:true,transport:'https',last_attempt:ok},/awaiting upload/]]){
  const el={textContent:''};let ready;
  vm.runInNewContext(ui,{document:{getElementById:id=>id==='klimaNetworkStatus'?el:null,addEventListener:(_,fn)=>{ready=fn;}},fetch:async()=>({ok:true,json:async()=>({klima:k})}),AbortSignal,Date,setInterval:()=>{}});
  ready();await new Promise(r=>setImmediate(r));assert.match(el.textContent,pattern);

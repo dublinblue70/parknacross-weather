@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07131f">
-  <meta name="description" content="Explore ten public Parknacross Weather station links and two planned integrations.">
+  <meta name="description" content="Explore eleven connected Parknacross Weather platforms and two planned integrations.">
   <link rel="manifest" href="manifest.webmanifest?v=20261118-coastal-icons">
   <link rel="icon" href="favicon.svg?v=20261118-coastal-icons" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=20261118-coastal-icons">
@@ -113,7 +113,7 @@
   <main id="main-content" class="networks-directory">
     <section class="page-hero station-page-hero networks-intro">
       <h1 id="otherNetworksHeading">Other networks</h1>
-      <p>View Parknacross Weather on ten external platforms, with three more in preparation.</p>
+      <p>Explore eleven connected weather platforms, with two more in preparation.</p>
     </section>
 
     <section class="station-external-networks" id="connectedNetworks" aria-labelledby="otherNetworksHeading">
@@ -124,6 +124,13 @@
               <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4.5 15.5h13a3.3 3.3 0 0 0 .4-6.6A5.6 5.6 0 0 0 7.3 9.3a3.4 3.4 0 0 0-2.8 6.2Z"/><path d="M9 18.5v1.5m3-3.5v3.5m3-1.5V20"/></svg>
             </span>
             <h2 id="stationEcowittTitle">Ecowitt.net</h2>
+            <span class="station-network-arrow" aria-hidden="true">↗</span>
+          </a>
+        </article>
+        <article class="station-external-network" aria-labelledby="stationKlimaTitle">
+          <a class="station-external-network-link" id="stationKlimaLink" href="https://www.klimaweather.app/en/map" target="_blank" rel="noopener noreferrer" aria-label="Open KLIMA Weather map; search for Parknacross Weather (opens in a new tab)">
+            <span class="station-network-brand" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 17h11a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 17Z"/><path d="M10 20h4"/></svg></span>
+            <div class="planned-network-copy"><h2 id="stationKlimaTitle">KLIMA Weather</h2><small id="klimaNetworkStatus" role="status">Connected · checking upload status</small></div>
             <span class="station-network-arrow" aria-hidden="true">↗</span>
           </a>
         </article>
@@ -210,15 +217,8 @@
     </section>
     <section class="station-external-networks pending-networks" aria-labelledby="pendingNetworksHeading">
       <h2 id="pendingNetworksHeading">In preparation</h2>
-      <p class="source-note">Three additional networks are in preparation. Station observations are not yet published or verified on these services.</p>
+      <p class="source-note">Two additional networks are in preparation. Station observations are not yet published or verified on these services.</p>
       <div class="station-external-network-list">
-        <article class="station-external-network" aria-labelledby="plannedKlimaTitle">
-          <a class="station-external-network-link" href="https://www.klimaweather.app/en" target="_blank" rel="noopener noreferrer" aria-label="Visit Klima Weather; Parknacross registered, live feed awaiting verification (opens in a new tab)">
-            <span class="station-network-brand" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M7 17h11a4 4 0 0 0 .4-8 6 6 0 0 0-11.5 2A3 3 0 0 0 7 17Z"/><path d="M10 20h4"/></svg></span>
-            <div class="planned-network-copy"><h2 id="plannedKlimaTitle">Klima Weather</h2><small id="klimaNetworkStatus" role="status">Registered · live feed awaiting verification</small></div>
-            <span class="station-network-arrow" aria-hidden="true">↗</span>
-          </a>
-        </article>
         <article class="station-external-network" aria-labelledby="plannedIrelandWeatherTitle">
           <a class="station-external-network-link" href="https://irelandweather.eu/" target="_blank" rel="noopener noreferrer" aria-label="Visit Ireland Weather Network; Parknacross integration pending (opens in a new tab)">
             <span class="station-network-brand" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 17h16M6 17v-6l6-5 6 5v6M9 17v-4h6v4"/></svg></span>
@@ -245,7 +245,7 @@
 <script>document.getElementById("year").textContent = String(new Date().getFullYear());</script>
 <script src="offline.js?v=20261010-v38-4-190"></script>
 <script src="site-config.js?v=20261010-v38-4-188"></script>
-<script src="klima-status.js?v=20261209-network-live-status" defer></script>
+<script src="klima-status.js?v=20261211-klima-connected" defer></script>
 <script src="pwa-update.js?v=20261008-v38-4-170"></script>
 <script src="accessibility.js?v=20260924-v38-4-97"></script>
 <script src="navigation.js?v=20261121-coastal-ui-v1"></script>

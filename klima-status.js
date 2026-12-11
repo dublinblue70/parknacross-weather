@@ -1,6 +1,6 @@
 /* Optional provider status is independent of core health and check counts. */
 (() => {
-  // Acknowledgements are not proof of a publicly visible station. Keep the directory entry pending.
+  // An acknowledged upload establishes a connection, not verified public sensor readings.
   function networkLabel(k,now=Date.now()){
     if(!k)return "Registered · awaiting Worker update";
     if(!k.configured)return "Registered · upload setup pending";
@@ -39,7 +39,7 @@
       }
       const age=Date.now()-Number(a.observation_epoch)*1000;
       show(Number.isFinite(age)&&age>=0&&age<300000?"Upload acknowledged; public display not yet verified.":"Last acknowledged upload is stale or its time is unavailable.");
-    }catch{if(network)network.textContent="Registered · live feed status unavailable";if(el)el.textContent="Klima relay status unavailable; this does not indicate a core station outage.";}
+    }catch{if(network)network.textContent="Live upload status unavailable";if(el)el.textContent="Klima relay status unavailable; this does not indicate a core station outage.";}
   };
   document.addEventListener("DOMContentLoaded",()=>{check();document.getElementById("refreshButton")?.addEventListener("click",check);(globalThis.ParknacrossRefresh?.every||setInterval)(check,60000);});
 })();
