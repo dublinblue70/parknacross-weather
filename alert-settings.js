@@ -59,7 +59,7 @@
   function refreshSaveStatus() {
     const diagnostic = document.getElementById('alertsPersistenceDetails');
     const storage = window.PWNotificationStorage?.diagnostics?.();
-    if (diagnostic && storage) diagnostic.textContent = settingsRestorePending ? 'Checking device backups…' : `Saved choice: ${storage.choice} · local record: ${storage.local?'present':'missing'} · IndexedDB: ${storage.indexedDB} · independent cache: ${storage.cache} · ${storage.restored?'recovered from backup':'no recovery needed'}${storage.consentAt?' · last enable/off choice '+new Date(storage.consentAt).toLocaleString('en-IE'):''} · browser permission: ${"Notification" in window ? Notification.permission : "unsupported"} · background choice: ${storage.background?"enabled":"not enabled"}${storage.savedAt?' · last saved '+new Date(storage.savedAt).toLocaleString('en-IE'):''}. Backup availability is not proof of push delivery.`;
+    if (diagnostic && storage) diagnostic.textContent = settingsRestorePending ? 'Checking device backups…' : `Saved choice: ${storage.choice} · local record: ${storage.local?'present':'missing'} · IndexedDB: ${storage.indexedDB} · independent cache: ${storage.cache} · IndexedDB record: ${storage.indexedRecord||'not checked'} · cache record: ${storage.cacheRecord||'not checked'}${storage.checkedAt?' · backups checked '+new Date(storage.checkedAt).toLocaleString('en-IE'):''} · ${storage.restored?'recovered from backup':'no recovery needed'}${storage.consentAt?' · last enable/off choice '+new Date(storage.consentAt).toLocaleString('en-IE'):''} · browser permission: ${"Notification" in window ? Notification.permission : "unsupported"} · background choice: ${storage.background?"enabled":"not enabled"}${storage.savedAt?' · last saved '+new Date(storage.savedAt).toLocaleString('en-IE'):''}. Backup verification is not proof of push delivery.${storage.background?'':' Background alerts are off; enable them separately below for delivery when the site is closed.'}`;
     const overview = document.getElementById("alertsOverview");
     if (overview) {
       const selected = loadSettings();
@@ -92,6 +92,7 @@
     settingsStorageError = !writeJSON(SETTINGS_KEY, settings);
     unsavedSettings = settingsStorageError ? settings : null;
     refreshSaveStatus();
+    verifyBackupsAfterSave();
     if(typeof CustomEvent==="function"&&window.dispatchEvent)window.dispatchEvent(new CustomEvent("parknacross:alert-settings", { detail: { changes } }));
     return !settingsStorageError;
   }
@@ -105,6 +106,18 @@
     saveSettings({ ...(preferences || {}), ...(saved || {}), enabled: true, explicitlyDisabled: false });
     refreshUI();
     return true;
+  }
+
+  // Backups are checked after a save and whenever the app resumes.
+  // Never interpret a failed read as an opt-out or request permission silently.
+  function verifyBackupsAfterSave() {
+    const storage=window.PWNotificationStorage;
+    if(storage?.verify) Promise.resolve(storage.flush?.()).then(()=>storage.verify()).then(refreshSaveStatus,refreshSaveStatus);
+  }
+  function recheckOnResume() {
+    refreshUI();
+    const storage=window.PWNotificationStorage;
+    if(storage?.verify) storage.verify().then(refreshUI,refreshSaveStatus);
   }
 
   function canNotify() {
@@ -447,7 +460,7 @@
       settingsRestorePending = true;
       refreshUI();
       const restored = () => { settingsRestorePending = false; refreshUI(); };
-      stored.ready.then(restored, restored);
+      stored.ready.then(()=>{restored();verifyBackupsAfterSave();}, restored);
     } else refreshUI();
   }
 
@@ -464,10 +477,11 @@
   // Controls already exist when this script loads at the end of Station.
   if (document.getElementById("alertsEnableButton")) bindUI();
   else document.addEventListener("DOMContentLoaded", bindUI);
-  window.addEventListener?.("pageshow", refreshUI);
-   window.addEventListener?.("focus", refreshUI);
-   document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)refreshUI();});
+  window.addEventListener?.("pageshow", recheckOnResume);
+   window.addEventListener?.("focus", recheckOnResume);
+   document.addEventListener?.("visibilitychange",()=>{if(!document.hidden)recheckOnResume();});
   window.addEventListener?.("parknacross:notification-storage-ready", refreshUI);
+  window.addEventListener?.("parknacross:notification-storage-checked", refreshUI);
   window.addEventListener?.("storage", event => {
     if (event.key === SETTINGS_KEY || event.key === "parknacross:background-alerts:v1" || event.key === null) refreshUI();
   });
