@@ -1,4 +1,4 @@
-const CACHE_NAME = "parknacross-v38-4-270-20261209-klima-network-status";
+const CACHE_NAME = "parknacross-v38-4-270-20261212-notification-backup-verification";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
