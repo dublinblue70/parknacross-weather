@@ -171,3 +171,25 @@ console.log('PASS: migration of legacy consent preserves explicit local choices 
  await stale.get('alertsEnableButton').fire('click');
  assert.equal(stale.window.PWAlerts.loadSettings().enabled,true);
  console.log('PASS: repeated taps and stale enable labels cannot cause an accidental opt-out; confirmed off remains available.');
+
+// A live app must restore a deleted local record without changing consent,
+// including when no background subscription has been enabled.
+const resumeLocal=new Map([[key,oldOn]]),resumeBackup=new Map([[key,oldOn]]);
+const resumeAdapter=await storageFixture(resumeLocal,resumeBackup);
+resumeLocal.delete(key);
+await resumeAdapter.verify();
+assert.equal(resumeLocal.get(key),oldOn,'foreground recovery restores the missing local record');
+assert.equal(resumeAdapter.diagnostics().indexedRecord,'matches saved choice');
+assert.equal(resumeAdapter.diagnostics().cacheRecord,'unavailable');
+assert.equal(resumeAdapter.diagnostics().background,false,'foreground recovery does not opt into push');
+resumeBackup.delete(key);
+await resumeAdapter.verify();
+assert.equal(resumeAdapter.diagnostics().indexedRecord,'missing','an available database is not proof of a stored backup');
+await new Promise(r=>setImmediate(r));
+await resumeAdapter.verify();
+assert.equal(resumeAdapter.diagnostics().indexedRecord,'matches saved choice','the missing backup is repaired');
+const explicitOff=JSON.stringify({enabled:false,explicitlyDisabled:true,__pwConsentAt:200,__pwSavedAt:200});
+resumeBackup.set(key,explicitOff);
+await resumeAdapter.verify();
+assert.equal(JSON.parse(resumeLocal.get(key)).explicitlyDisabled,true,'newer explicit opt-out wins during recovery');
+console.log('PASS: foreground recovery repairs missing records, verifies backup contents, and respects newer explicit off.');
