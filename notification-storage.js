@@ -10,6 +10,8 @@
  let backupWrites=Promise.resolve();
  const pendingTransactions=new Set();
  const diagnostic={indexedDB:'checking',cache:'checking'};
+ const checked={indexedDB:new Map(),cache:new Map()};
+ let checkedAt=null,checkJob=null;
  const parse=raw=>{try{return JSON.parse(raw);}catch{return undefined;}};
  const valid=(raw,key)=>typeof raw==='string'&&(()=>{const v=parse(raw);return v===null?key===keys[1]:!!v&&typeof v==='object'&&!Array.isArray(v);})();
  const local=key=>{try{const raw=localStorage.getItem(key);return valid(raw,key)?raw:null;}catch{return null;}};
@@ -95,8 +97,54 @@
   for(const key of keys){const selected=getItem(key);if(selected!==null)persist(key,selected);}
   window.dispatchEvent(new Event('parknacross:notification-storage-ready'));
  });
+ // Read the actual stored records, not just whether the storage API opened.
+ // A foreground/resume check can also heal a missing local record while the
+ // document remains alive. Read both backups before repairing either one.
+ async function inspectIndexed(){
+  if(!database)return null;
+  try{return new Map(await Promise.all(keys.map(key=>new Promise((resolve,reject)=>{
+   const tx=database.transaction('preferences','readonly'),read=tx.objectStore('preferences').get(key);
+   read.onsuccess=()=>resolve([key,read.result??null]);
+   read.onerror=()=>reject(Error('IndexedDB read failed'));tx.onabort=()=>reject(Error('IndexedDB read aborted'));
+  }))));}catch{return null;}
+ }
+ async function inspectCache(){
+  if(!window.caches)return null;
+  try{const cache=await caches.open(backupName);return new Map(await Promise.all(keys.map(async key=>{
+   const response=await cache.match(backupUrl(key));return [key,response?await response.text():null];
+  })));}catch{return null;}
+ }
+ function verify(){
+  if(checkJob)return checkJob;
+  checkJob=(async()=>{
+   await ready;
+   const [idb,cache]=await Promise.all([inspectIndexed(),inspectCache()]);
+   checked.indexedDB=idb;checked.cache=cache;checkedAt=Date.now();
+   for(const key of keys){
+    let selected=getItem(key);
+    selected=choose(key,selected,idb?.get(key));
+    selected=choose(key,selected,cache?.get(key));
+    if(selected===null)continue; // No evidence of consent: do not opt in.
+    memory.set(key,selected);
+    if(local(key)!==selected){
+     recovered.add(key);
+     try{localStorage.setItem(key,selected);}catch{}
+    }
+    if((idb&&idb.get(key)!==selected)||(cache&&cache.get(key)!==selected))persist(key,selected);
+   }
+   window.dispatchEvent(new Event('parknacross:notification-storage-checked'));
+  })().finally(()=>{checkJob=null;});
+  return checkJob;
+ }
+ function recordStatus(map,key,current){
+  if(!checkedAt)return 'not checked';
+  if(!map)return 'unavailable';
+  const raw=map.get(key);
+  if(!valid(raw,key))return 'missing';
+  return raw===current?'matches saved choice':'different revision';
+ }
  // Keep backup current when a different tab saves an explicit choice.
  window.addEventListener?.('storage',event=>{if(keys.includes(event.key)&&valid(event.newValue,event.key)){const selected=choose(event.key,event.newValue,memory.get(event.key));memory.set(event.key,selected);persist(event.key,selected);}});
  async function flush(){await ready;const jobs=[backupWrites,...pendingTransactions];await Promise.race([Promise.allSettled(jobs),new Promise(resolve=>setTimeout(resolve,2500))]);}
- window.PWNotificationStorage={getItem,setItem,ready,flush,wasRecovered:key=>recovered.has(key),diagnostics:()=>{const p=parse(getItem(keys[0])),b=parse(getItem(keys[1]));return {choice:p?.explicitlyDisabled?'off':p?.enabled||b?.active?'enabled':'not found',background:b?.active===true,local:local(keys[0])!==null,restored:recovered.has(keys[0]),savedAt:Number(p?.__pwSavedAt)||null,consentAt:Number(p?.__pwConsentAt)||null,...diagnostic};}};
+ window.PWNotificationStorage={getItem,setItem,ready,flush,verify,wasRecovered:key=>recovered.has(key),diagnostics:()=>{const raw=getItem(keys[0]),p=parse(raw),b=parse(getItem(keys[1]));return {choice:p?.explicitlyDisabled?'off':p?.enabled||b?.active?'enabled':'not found',background:b?.active===true,local:local(keys[0])!==null,restored:recovered.has(keys[0]),savedAt:Number(p?.__pwSavedAt)||null,consentAt:Number(p?.__pwConsentAt)||null,checkedAt,indexedRecord:recordStatus(checked.indexedDB,keys[0],raw),cacheRecord:recordStatus(checked.cache,keys[0],raw),...diagnostic};}};
 })();
