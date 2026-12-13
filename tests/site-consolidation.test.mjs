@@ -47,7 +47,9 @@ assert(home.includes('class="local-planning-quick" href="rain.html#rainOutlookHe
 assert(summary.includes('class="summary-actions-more"')&&summary.includes('id="downloadCsvButton"')&&summary.includes('id="shareWeatherButton"'),"Report export and share controls must remain accessible");
 assert(rain.includes('id="rainMoreStatistics"')&&rain.includes('id="rainMeasurementNotes"')&&rain.includes('id="rainIntensityGuide"'),"Rain measurement and historical detail must remain accessible");
 assert(rain.indexOf('id="rainNow"')<rain.indexOf('id="rainMeasurementNotes"'),"Live rainfall must precede technical notes");
-for(const id of ["rainEventCount","rainMonth","rainYear","dryDays","rainEvidence"])assert(rain.includes('id="'+id+'"'),"Rain Centre lost the data binding "+id);
+// The redundant 30-day count was intentionally removed in 9c7f198; retain its useful replacement metrics.
+assert(!rain.includes('id="rainEventCount"'),"Redundant 30-day event count should stay removed");
+for(const id of ["rainEventTotal","peakRainEventRate","longestDryInterval","rainMonth","rainYear","dryDays","rainEvidence"])assert(rain.includes('id="'+id+'"'),"Rain Centre lost the data binding "+id);
 assert(menu.includes('"networks.html"'),"The external network directory must remain in main navigation");
 
 for(const path of ["monthly.html","annual.html","history.html","maintenance.html","records.html","sky.html","status.html","coast.html","rain.html","graphs.html","station.html"]){

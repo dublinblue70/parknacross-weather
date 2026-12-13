@@ -9,7 +9,8 @@ const to=Math.floor(Date.now()/1000)-86400,from=to-3600,rangeWindow={addEventLis
 // The long public event table was removed; the existing summary statistics still use the event API.
 const rainHtml=source('rain.html'),rainScript=source('rain.js');
 assert.doesNotMatch(rainHtml,/id="rainEventsList"/,'Long event table must not reappear');
-assert.match(rainHtml,/id="rainEventCount"/,'Collapsible event summary remains');
+assert.doesNotMatch(rainHtml,/id="rainEventCount"/,'Intentionally removed event count stays removed');
+for(const id of ['rainEventTotal','peakRainEventRate','longestDryInterval'])assert.ok(rainHtml.includes('id="'+id+'"'),'Retain useful rainfall statistic '+id);
 assert.match(rainScript,/get\("\/rain-events\?days=30"\)/,'Event calculations remain available');
 console.log('PASS: hidden-tab refresh suppression, remembered/bookmarked ranges and concise rainfall event summaries.');
 
