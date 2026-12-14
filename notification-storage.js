@@ -17,8 +17,8 @@
   try{
    const manager=typeof navigator==='undefined'?null:navigator.storage;
    if(!manager?.persisted){storagePersistence='unsupported';return false;}
-   let granted=await manager.persisted();
-   if(request&&!granted&&manager.persist){await manager.persist();granted=await manager.persisted();}
+   if(request&&manager.persist)await manager.persist();
+   const granted=await manager.persisted();
    storagePersistence=granted?'granted':'not granted';return granted;
   }catch{storagePersistence='check failed';return false;}
  }
