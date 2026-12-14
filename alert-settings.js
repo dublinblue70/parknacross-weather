@@ -436,6 +436,7 @@
       } finally { enableActionPending = false; refreshUI(); }
     });
 
+    document.getElementById('alertsRequestPersistence')?.addEventListener('click',()=>{window.PWNotificationStorage?.requestPersistence?.().then(refreshSaveStatus,refreshSaveStatus);});
     const mapping = {
       alertRainStart: "rainStart",
       alertGust: "gust",
