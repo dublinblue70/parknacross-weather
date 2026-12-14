@@ -1,10 +1,11 @@
-const CACHE_NAME = "parknacross-v38-4-270-20261212-notification-backup-verification";
+const CACHE_NAME = "parknacross-v38-4-271-20261214-notification-recovery";
 const STATIC_ASSETS = [
   "./site-design.css",
   "./site-polish.css",
   "./privacy-providers.css",
   "./site-polish.js",
   "./notification-storage.js",
+  "./alert-recovery.js",
   "./notification-test.js",
   "./radar-analysis-worker.js",
   "./feature-health.js",
@@ -178,7 +179,7 @@ const STATIC_ASSETS = [
 ];
 
 // Every advertised offline page must retain its local dependencies before activation.
-const ESSENTIAL_ASSETS = ["./", "./index.html", "./offline.html", "./styles.css", "./site-polish.css", "./site-polish.js", "./app.js", "./sensor-health.js", "./sensor-health.css", "./site-config.js", "./api-routing.js", "./pwa-update.js", "./notification-storage.js", "./alert-settings.js", "./background-alerts.js", "./manifest.webmanifest", "./favicon.svg"];
+const ESSENTIAL_ASSETS = ["./", "./index.html", "./offline.html", "./styles.css", "./site-polish.css", "./site-polish.js", "./app.js", "./sensor-health.js", "./sensor-health.css", "./site-config.js", "./api-routing.js", "./pwa-update.js", "./notification-storage.js", "./alert-recovery.js", "./alert-settings.js", "./background-alerts.js", "./manifest.webmanifest", "./favicon.svg"];
 const OPTIONAL_ASSETS = new Set(STATIC_ASSETS.filter(asset => !ESSENTIAL_ASSETS.includes(asset)));
 async function verifyEssentialCache(){const cache=await caches.open(CACHE_NAME);for(const asset of ESSENTIAL_ASSETS){const response=await cache.match(new URL(asset,self.registration.scope).toString());if(!response?.ok)throw new Error(`Incomplete offline update: ${asset}`);}}
 self.addEventListener("install", event => {
@@ -295,6 +296,7 @@ self.addEventListener("fetch", event => {
       url.pathname.endsWith("/downloads.js") ||
       url.pathname.endsWith("/alert-settings.js") ||
       url.pathname.endsWith("/notification-storage.js") ||
+      url.pathname.endsWith("/alert-recovery.js") ||
       url.pathname.endsWith("/background-alerts.js") ||
       url.pathname.endsWith("/pwa-update.js") ||
       url.pathname.endsWith("/pwa-diagnostics.js") ||
