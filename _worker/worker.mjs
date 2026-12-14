@@ -2504,6 +2504,17 @@ async function handlePushRequest(request,env,url){
  if(Number(request.headers.get('Content-Length')||0)>8192)return json({error:'Request too large'},413,noStore);const text=await request.text();if(text.length>8192)return json({error:'Request too large'},413,noStore);let body;try{body=JSON.parse(text);}catch{return json({error:'Invalid request'},400,noStore);}
  const sub=body.subscription||{},endpoint=String(sub.endpoint||'');if(!pushEndpointAllowed(endpoint))return json({error:'Unsupported push service'},400,noStore);const id=await pushHash(endpoint);await ensurePushSchema(env);
  const existing=await env.DB.prepare(`SELECT * FROM ${PUSH_TABLE} WHERE id=?`).bind(id).first(),token=request.headers.get('Authorization')?.replace(/^Bearer /,'')||'',authorised=existing&&token&&await pushHash(token)===existing.token_hash;
+ // Recovery is available only following an explicit user action and proof of
+ // possession of the existing browser subscription's secret authentication key.
+ // Endpoint alone is not a recovery credential. Never create a subscription here.
+ if(body.action==='recover'){
+  if(!existing)return json({error:'Subscription not found'},404,noStore);
+  if(typeof sub.keys?.auth!=='string'||typeof sub.keys?.p256dh!=='string'||sub.keys.auth!==existing.auth||sub.keys.p256dh!==existing.p256dh)return json({error:'Subscription ownership could not be verified'},401,noStore);
+  const managementToken=pushBase64(crypto.getRandomValues(new Uint8Array(32)));
+  const rotated=await env.DB.prepare(`UPDATE ${PUSH_TABLE} SET token_hash=? WHERE id=? AND token_hash=?`).bind(await pushHash(managementToken),id,existing.token_hash).run();
+  if(Number(rotated.meta?.changes)!==1)return json({error:'Subscription changed; retry recovery'},409,noStore);
+  return json({active:true,management_token:managementToken,preferences:JSON.parse(existing.preferences)},200,noStore);
+ }
  if(existing&&!authorised)return json({error:'Subscription ownership could not be verified'},401,noStore);
  if(body.action==='status'){if(!authorised)return json({error:'Subscription not found'},404,noStore);let state={};try{state=JSON.parse(existing.state);}catch{}return json({active:true,preferences:JSON.parse(existing.preferences),history:(state.history||[]).slice(-20)},200,noStore);}
  if(body.action==='remove'){if(authorised)await env.DB.prepare(`DELETE FROM ${PUSH_TABLE} WHERE id=?`).bind(id).run();return json({active:false},200,noStore);}
