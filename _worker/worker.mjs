@@ -2445,6 +2445,57 @@ async function pushEncrypt(subscription,payload){
  const plain=pushText(JSON.stringify(payload));if(plain.length>3000)throw Error('Push message too large');const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:nonce},key,pushConcat(plain,new Uint8Array([2]))));const header=new Uint8Array(21);header.set(salt);new DataView(header.buffer).setUint32(16,4096);header[20]=publicKey.length;return pushConcat(header,publicKey,cipher);
 }
 async function sendWeatherPush(subscription,message,vapid,timeoutMs=5000){const endpoint=new URL(subscription.endpoint),header=pushBase64(pushText(JSON.stringify({typ:'JWT',alg:'ES256'}))),claims=pushBase64(pushText(JSON.stringify({aud:endpoint.origin,exp:Math.floor(Date.now()/1000)+3600,sub:'mailto:info@parknacrossweather.ie'}))),input=header+'.'+claims,key=await crypto.subtle.importKey('jwk',vapid.privateJwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']),signature=pushBase64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,pushText(input)));return fetch(endpoint.href,{method:'POST',headers:{Authorization:`vapid t=${input}.${signature}, k=${vapid.publicKey}`,'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'300',Urgency:'normal'},body:await pushEncrypt(subscription,message),redirect:'error',signal:AbortSignal.timeout(timeoutMs)});}
+// Optional page-alert preference backup. No push endpoint, account or device fingerprint is stored.
+const ALERT_BACKUP_TABLE='weather_alert_preference_backups_v1';
+async function handleAlertPreferenceBackup(request,env){
+ const headers={'Cache-Control':'no-store','Vary':'Origin'};
+ const reply=(value,status=200)=>json(value,status,headers);
+ if(request.method==='GET')return reply({available:!!env.DB,schema:1,service:'alert-preference-backup'});
+ if(request.method!=='POST')return reply({error:'Method not allowed'},405);
+ if(!['https://parknacrossweather.ie','https://www.parknacrossweather.ie'].includes(request.headers.get('Origin')))return reply({error:'Origin not allowed'},403);
+ if(requestRateLimited(request,'alert-backup',30))return rateLimitedResponse();
+ const match=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(request.headers.get('Authorization')||'');
+ if(!match)return reply({error:'Invalid recovery code'},401);
+ if(Number(request.headers.get('Content-Length')||0)>4096)return reply({error:'Request too large'},413);
+ const raw=await request.text();if(raw.length>4096)return reply({error:'Request too large'},413);
+ let body;try{body=JSON.parse(raw);}catch{return reply({error:'Invalid request'},400);}
+ if(!body||typeof body!=='object'||!['create','read','update','delete'].includes(body.action))return reply({error:'Unknown action'},400);
+ const id=await pushHash('alert-preference-backup-v1:'+match[1]);
+ await env.DB.prepare(`CREATE TABLE IF NOT EXISTS ${ALERT_BACKUP_TABLE} (id TEXT PRIMARY KEY, preferences TEXT NOT NULL, revision INTEGER NOT NULL, updated_epoch INTEGER NOT NULL, last_read_epoch INTEGER, history TEXT NOT NULL DEFAULT '[]')`).run();
+ const row=await env.DB.prepare(`SELECT preferences,revision,updated_epoch,last_read_epoch,history FROM ${ALERT_BACKUP_TABLE} WHERE id=?`).bind(id).first();
+ const now=Math.floor(Date.now()/1000);
+ const decode=r=>({preferences:JSON.parse(r.preferences),revision:r.revision,updated_epoch:r.updated_epoch,last_read_epoch:r.last_read_epoch,history:JSON.parse(r.history||'[]')});
+ if(body.action==='read'){
+  if(!row)return reply({error:'Recovery backup not found'},404);
+  await env.DB.prepare(`UPDATE ${ALERT_BACKUP_TABLE} SET last_read_epoch=? WHERE id=?`).bind(now,id).run();
+  return reply({...decode(row),last_read_epoch:now});
+ }
+ if(body.action==='delete'){
+  if(!row)return reply({deleted:true});
+  if(body.revision!==row.revision)return reply({error:'Backup changed; read it again before deleting'},409);
+  const removed=await env.DB.prepare(`DELETE FROM ${ALERT_BACKUP_TABLE} WHERE id=? AND revision=?`).bind(id,row.revision).run();
+  return Number(removed.meta?.changes)===1?reply({deleted:true}):reply({error:'Backup changed; try again'},409);
+ }
+ const p=body.preferences;
+ // Only explicit on/off decisions are accepted; never store a default as consent.
+ if(!p||typeof p!=='object'||Array.isArray(p)||typeof p.enabled!=='boolean'||typeof p.explicitlyDisabled!=='boolean'||p.enabled===p.explicitlyDisabled)return reply({error:'An explicit notification choice is required'},400);
+ const prefs={...pushPreferences(p),enabled:p.enabled,explicitlyDisabled:p.explicitlyDisabled};
+ const historyEntry={at:now,enabled:p.enabled};
+ if(body.action==='create'){
+  if(row)return reply({error:'Backup already exists; read it first'},409);
+  // A bounded optional service, with the cap enforced in the insert itself.
+  const result=await env.DB.prepare(`INSERT OR IGNORE INTO ${ALERT_BACKUP_TABLE}(id,preferences,revision,updated_epoch,history) SELECT ?,?,1,?,? WHERE (SELECT COUNT(*) FROM ${ALERT_BACKUP_TABLE})<1000`).bind(id,JSON.stringify(prefs),now,JSON.stringify([historyEntry])).run();
+  if(Number(result.meta?.changes)!==1)return reply({error:'Backup already exists or capacity reached'},409);
+  return reply({preferences:prefs,revision:1,updated_epoch:now,history:[historyEntry]},201);
+ }
+ if(!row)return reply({error:'Recovery backup not found'},404);
+ if(body.revision!==row.revision)return reply({error:'Backup changed; recover the latest version before updating'},409);
+ const history=[...JSON.parse(row.history||'[]'),historyEntry].slice(-10);
+ const result=await env.DB.prepare(`UPDATE ${ALERT_BACKUP_TABLE} SET preferences=?,revision=revision+1,updated_epoch=?,history=? WHERE id=? AND revision=?`).bind(JSON.stringify(prefs),now,JSON.stringify(history),id,row.revision).run();
+ if(Number(result.meta?.changes)!==1)return reply({error:'Backup changed; try again'},409);
+ return reply({preferences:prefs,revision:row.revision+1,updated_epoch:now,history});
+}
+
 async function handlePushRequest(request,env,url){
  const noStore={'Cache-Control':'no-store'};
  if(url.pathname==='/push/public-key'){if(request.method!=='GET')return json({error:'Method not allowed'},405,noStore);const v=await pushVapid(env);return json({available:true,public_key:v.publicKey,worker_version:'38.4.244'},200,noStore);}
@@ -2454,6 +2505,17 @@ async function handlePushRequest(request,env,url){
  if(Number(request.headers.get('Content-Length')||0)>8192)return json({error:'Request too large'},413,noStore);const text=await request.text();if(text.length>8192)return json({error:'Request too large'},413,noStore);let body;try{body=JSON.parse(text);}catch{return json({error:'Invalid request'},400,noStore);}
  const sub=body.subscription||{},endpoint=String(sub.endpoint||'');if(!pushEndpointAllowed(endpoint))return json({error:'Unsupported push service'},400,noStore);const id=await pushHash(endpoint);await ensurePushSchema(env);
  const existing=await env.DB.prepare(`SELECT * FROM ${PUSH_TABLE} WHERE id=?`).bind(id).first(),token=request.headers.get('Authorization')?.replace(/^Bearer /,'')||'',authorised=existing&&token&&await pushHash(token)===existing.token_hash;
+ // Recovery is available only following an explicit user action and proof of
+ // possession of the existing browser subscription's secret authentication key.
+ // Endpoint alone is not a recovery credential. Never create a subscription here.
+ if(body.action==='recover'){
+  if(!existing)return json({error:'Subscription not found'},404,noStore);
+  if(typeof sub.keys?.auth!=='string'||typeof sub.keys?.p256dh!=='string'||sub.keys.auth!==existing.auth||sub.keys.p256dh!==existing.p256dh)return json({error:'Subscription ownership could not be verified'},401,noStore);
+  const managementToken=pushBase64(crypto.getRandomValues(new Uint8Array(32)));
+  const rotated=await env.DB.prepare(`UPDATE ${PUSH_TABLE} SET token_hash=? WHERE id=? AND token_hash=?`).bind(await pushHash(managementToken),id,existing.token_hash).run();
+  if(Number(rotated.meta?.changes)!==1)return json({error:'Subscription changed; retry recovery'},409,noStore);
+  return json({active:true,management_token:managementToken,preferences:JSON.parse(existing.preferences)},200,noStore);
+ }
  if(existing&&!authorised)return json({error:'Subscription ownership could not be verified'},401,noStore);
  if(body.action==='status'){if(!authorised)return json({error:'Subscription not found'},404,noStore);let state={};try{state=JSON.parse(existing.state);}catch{}return json({active:true,preferences:JSON.parse(existing.preferences),history:(state.history||[]).slice(-20)},200,noStore);}
  if(body.action==='remove'){if(authorised)await env.DB.prepare(`DELETE FROM ${PUSH_TABLE} WHERE id=?`).bind(id).run();return json({active:false},200,noStore);}
@@ -2491,6 +2553,7 @@ export default {
     const url = new URL(request.url);
     if(request.method==="POST"&&["/sky-photo/likes","/sky-photo/likes/name"].includes(url.pathname)&&requestRateLimited(request,"photo-writes",30))return rateLimitedResponse();
 
+    if(url.pathname==="/alert-preferences/backup"){try{return await handleAlertPreferenceBackup(request,env);}catch{console.warn("Alert preference backup unavailable");return json({error:"Preference backup temporarily unavailable"},503,{"Cache-Control":"no-store"});}}
     if(url.pathname.startsWith("/push/")){try{return await handlePushRequest(request,env,url);}catch(error){console.warn("Background alert settings unavailable");return json({error:"Background alert service temporarily unavailable"},503,{"Cache-Control":"no-store"});}}
 
     // Admin sign-in is a secret check, not an archive query. Never wait for

@@ -11,7 +11,19 @@
  const pendingTransactions=new Set();
  const diagnostic={indexedDB:'checking',cache:'checking'};
  const checked={indexedDB:new Map(),cache:new Map()};
- let checkedAt=null,checkJob=null;
+ let checkedAt=null,checkJob=null,storagePersistence='not checked',lastCompleteAt=null,lossObservedAt=null;
+ let localWrite='not attempted',idbWrite='not attempted',cacheWrite='not attempted';
+ async function checkPersistence(request=false){
+  try{
+   const manager=typeof navigator==='undefined'?null:navigator.storage;
+   if(!manager?.persisted){storagePersistence='unsupported';return false;}
+   if(request&&manager.persist)await manager.persist();
+   const granted=await manager.persisted();
+   storagePersistence=granted?'granted':'not granted';return granted;
+  }catch{storagePersistence='check failed';return false;}
+ }
+ function requestPersistence(){return checkPersistence(true).finally(()=>window.dispatchEvent(new Event('parknacross:notification-storage-checked')));}
+
  const parse=raw=>{try{return JSON.parse(raw);}catch{return undefined;}};
  const valid=(raw,key)=>typeof raw==='string'&&(()=>{const v=parse(raw);return v===null?key===keys[1]:!!v&&typeof v==='object'&&!Array.isArray(v);})();
  const local=key=>{try{const raw=localStorage.getItem(key);return valid(raw,key)?raw:null;}catch{return null;}};
@@ -41,16 +53,17 @@
    const tx=database.transaction('preferences','readwrite'),store=tx.objectStore('preferences'),read=store.get(key);
    read.onsuccess=()=>{const selected=choose(key,value,read.result);if(selected!==read.result)store.put(selected,key);};
    // Track completed durable writes, rather than only scheduling a put.
-   const finished=new Promise(resolve=>{tx.oncomplete=tx.onabort=tx.onerror=resolve;});
+   const finished=new Promise(resolve=>{tx.oncomplete=()=>{idbWrite='completed';resolve();};tx.onabort=tx.onerror=()=>{idbWrite='failed';resolve();};});
    pendingTransactions.add(finished);finished.then(()=>pendingTransactions.delete(finished));
-  }catch{}
+  }catch{idbWrite='failed';}
   // This cache stores only this browser's own preferences. It is not a
   // release asset and is never removed during a service worker update.
   if(window.caches)backupWrites=backupWrites.then(async()=>{
    const cache=await caches.open(backupName),url=backupUrl(key),old=await cache.match(url);
    const previous=old?await old.text():null,selected=choose(key,value,previous);
    if(selected!==previous)await cache.put(url,new Response(selected,{headers:{'Content-Type':'application/json','Cache-Control':'no-store'}}));
-  }).catch(()=>{});
+   cacheWrite='completed';
+  }).catch(()=>{cacheWrite='failed';});
  }
  function getItem(key){return choose(key,local(key),memory.get(key));}
  function setItem(key,value){
@@ -66,7 +79,7 @@
   }
   record.__pwSavedAt=stamp;value=JSON.stringify(record);
   recovered.delete(key);memory.set(key,value);persist(key,value);
-  try{localStorage.setItem(key,value);}catch(error){if(!database)throw error;}
+  try{localStorage.setItem(key,value);localWrite=local(key)===value?'verified':'not verified';}catch(error){localWrite='failed';if(!database)throw error;}
  }
  const indexedReady=new Promise(resolve=>{
   if(!window.indexedDB){diagnostic.indexedDB='unavailable';resolve();return;}
@@ -118,8 +131,11 @@
   if(checkJob)return checkJob;
   checkJob=(async()=>{
    await ready;
-   const [idb,cache]=await Promise.all([inspectIndexed(),inspectCache()]);
+   const [idb,cache]=await Promise.all([inspectIndexed(),inspectCache(),checkPersistence()]);
    checked.indexedDB=idb;checked.cache=cache;checkedAt=Date.now();
+   const main=getItem(keys[0]),primary=local(keys[0]);
+   if(main&&primary===main&&idb?.get(keys[0])===main&&cache?.get(keys[0])===main)lastCompleteAt=checkedAt;
+   else if(lastCompleteAt&&(!primary||(idb&&!valid(idb.get(keys[0]),keys[0]))||(cache&&!valid(cache.get(keys[0]),keys[0]))))lossObservedAt=checkedAt;
    for(const key of keys){
     let selected=getItem(key);
     selected=choose(key,selected,idb?.get(key));
@@ -146,5 +162,5 @@
  // Keep backup current when a different tab saves an explicit choice.
  window.addEventListener?.('storage',event=>{if(keys.includes(event.key)&&valid(event.newValue,event.key)){const selected=choose(event.key,event.newValue,memory.get(event.key));memory.set(event.key,selected);persist(event.key,selected);}});
  async function flush(){await ready;const jobs=[backupWrites,...pendingTransactions];await Promise.race([Promise.allSettled(jobs),new Promise(resolve=>setTimeout(resolve,2500))]);}
- window.PWNotificationStorage={getItem,setItem,ready,flush,verify,wasRecovered:key=>recovered.has(key),diagnostics:()=>{const raw=getItem(keys[0]),p=parse(raw),b=parse(getItem(keys[1]));return {choice:p?.explicitlyDisabled?'off':p?.enabled||b?.active?'enabled':'not found',background:b?.active===true,local:local(keys[0])!==null,restored:recovered.has(keys[0]),savedAt:Number(p?.__pwSavedAt)||null,consentAt:Number(p?.__pwConsentAt)||null,checkedAt,indexedRecord:recordStatus(checked.indexedDB,keys[0],raw),cacheRecord:recordStatus(checked.cache,keys[0],raw),...diagnostic};}};
+ window.PWNotificationStorage={getItem,setItem,ready,flush,verify,requestPersistence,wasRecovered:key=>recovered.has(key),diagnostics:()=>{const raw=getItem(keys[0]),p=parse(raw),b=parse(getItem(keys[1]));return {choice:p?.explicitlyDisabled?'off':p?.enabled||b?.active?'enabled':'not found',background:b?.active===true,local:local(keys[0])!==null,restored:recovered.has(keys[0]),savedAt:Number(p?.__pwSavedAt)||null,consentAt:Number(p?.__pwConsentAt)||null,checkedAt,storagePersistence,lastCompleteAt,lossObservedAt,localWrite,idbWrite,cacheWrite,indexedRecord:recordStatus(checked.indexedDB,keys[0],raw),cacheRecord:recordStatus(checked.cache,keys[0],raw),...diagnostic};}};
 })();
