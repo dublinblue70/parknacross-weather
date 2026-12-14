@@ -18,10 +18,12 @@
  }
  async function recoverExisting(sub){
   if(!hasProof(sub))return false;
+  const priorConsent=window.PWAlerts?.loadSettings();
   let result;try{result=await request('recover',sub);}catch(error){if(error.status===404)return false;throw error;}
   if(result.active!==true||typeof result.management_token!=='string'||!result.management_token)throw Error('Recovery acknowledgement was invalid');
   // Do not unsubscribe a working browser endpoint if saving the new token fails.
   write({active:true,token:result.management_token});verified=true;repair=false;orphan=false;
+  const currentConsent=window.PWAlerts?.loadSettings();if(currentConsent?.explicitlyDisabled===true&&(!priorConsent?.explicitlyDisabled||currentConsent.__pwConsentAt!==priorConsent.__pwConsentAt)){await stop();return true;}
   const prior=window.PWAlerts?.hasSavedSettings?.();
   window.PWAlerts?.saveSettings({...(prior?{}:result.preferences||{}),enabled:true,explicitlyDisabled:false});
   await sync();window.PWAlerts?.refreshUI();status('Existing background subscription recovered. Your weather choices have been kept.');await history();return true;
