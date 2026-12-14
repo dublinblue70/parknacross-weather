@@ -69,3 +69,18 @@ f.map.clear();f=await boot(f.map);await f.window.PWAlertRecovery.restore();
 assert.equal(f.window.PWAlerts.loadSettings().enabled,false);assert.equal(f.window.PWAlerts.loadSettings().explicitlyDisabled,true);
 await f.window.PWAlertRecovery.remove();assert.equal(f.map.has(credential),false);assert.equal((await request(code,{action:'read'})).status,404);
 console.log('PASS: create, sync, stale revision, complete storage loss, explicit recovery, opt-out and deletion');
+
+ // An existing push endpoint alone is insufficient to recover its management token.
+const pushSource=worker.slice(worker.indexOf('async function handlePushRequest('),worker.indexOf('function backgroundWeatherEvents('));
+const auth='a'.repeat(22),publicKey='b'.repeat(87),endpoint='https://fcm.googleapis.com/fcm/send/fixture';
+const pushRow={auth,p256dh:publicKey,token_hash:await hash('old-management-token'),preferences:JSON.stringify(normalize(p)),state:'{}'};
+const pushDb={prepare(sql){let values=[];const stmt={bind(...v){values=v;return stmt;},async first(){return {...pushRow};},async run(){if(sql.includes('SET token_hash=')){if(values[2]!==pushRow.token_hash)return {meta:{changes:0}};pushRow.token_hash=values[0];return {meta:{changes:1}};}throw Error('Unexpected push write');}};return stmt;}};
+const pushHandler=Function('json','pushHash','pushEndpointAllowed','ensurePushSchema','requestRateLimited','rateLimitedResponse','pushBase64','crypto','PUSH_TABLE',pushSource+';return handlePushRequest;')(json,hash,()=>true,async()=>{},()=>false,()=>json({},429),()=>('r'.repeat(43)),{getRandomValues:a=>a},'weather_push_subscriptions_v1');
+const pushRequest=(keys,action='recover',token='')=>pushHandler({method:'POST',headers:{get:k=>k==='Origin'?'https://parknacrossweather.ie':k==='Authorization'&&token?'Bearer '+token:null},text:async()=>JSON.stringify({action,subscription:{endpoint,keys}})},{DB:pushDb},{pathname:'/push/subscription'});
+assert.equal((await pushRequest({})).status,401);
+assert.equal((await pushRequest({auth:'wrong',p256dh:publicKey})).status,401);
+const restoredPush=await (await pushRequest({auth,p256dh:publicKey})).json();
+assert.equal(restoredPush.active,true);assert.equal(restoredPush.preferences.gustKmh,35);
+assert.equal((await pushRequest({auth,p256dh:publicKey},'status','old-management-token')).status,401);
+assert.equal((await pushRequest({auth,p256dh:publicKey},'status',restoredPush.management_token)).status,200);
+console.log('PASS: existing push recovery requires both browser keys and rotates the management token without registering another endpoint');
