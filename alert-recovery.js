@@ -59,6 +59,9 @@
    if(error.status!==409)throw error;
    // A previous create may have succeeded but its response was lost. Do not overwrite it.
    result=await request(state.code,'read');
+   if(!validBackup(result))throw Error('Backup acknowledgement was invalid');
+   putState({...linked(state.code,result),fingerprint:fingerprint(p)});
+   if(fingerprint(p)!==fingerprint(result.preferences)){notice='An existing cloud backup differs from these choices. Restore it explicitly before syncing; no update has been sent.';return;}
   }
   if(!validBackup(result))throw Error('Backup acknowledgement was invalid');
   putState(linked(state.code,result));notice='Cloud backup confirmed. Copy and save the recovery code somewhere private outside the app.';queued=true;
@@ -82,7 +85,7 @@
   const state=getState(),input=window.prompt('Enter the recovery code for the backup you want to delete.',state?.code||'');if(input===null)return;
   const code=input.trim();if(!codeValid(code))throw Error('Invalid recovery code');
   if(!window.confirm('Permanently delete this cloud preference backup? Your local alert settings will stay unchanged.'))return;
-  let result;try{result=await request(code,'read');}catch(error){if(error.status!==404)throw error;}
+  let result;try{result=await request(code,'read');}catch(error){if(error.status!==404||error.message!=='Recovery backup not found')throw error;}
   if(result){if(!validBackup(result))throw Error('Invalid backup response');await request(code,'delete',{revision:result.revision});}
   if(getState()?.code===code)localStorage.removeItem(credential);notice='Cloud backup removed. Local alert settings are unchanged.';
  });}
