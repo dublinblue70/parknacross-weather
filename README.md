@@ -161,6 +161,32 @@ are transmitted as unknown (`...`), never invented as zero. Reports older
 than 15 minutes are rejected. Each archived epoch is sent at most once after
 a successful TCP write. Errors are logged separately from PWSWeather.
 
+## Notification recovery (14 December 2026)
+
+Site release 38.4.271 adds opt-in D1 preference backup, independent of Web Push.
+Deploy the authoritative `_worker/worker.mjs` separately to the existing
+Cloudflare Worker. Do not change DB/R2 bindings, secrets, routes or schedules.
+The new table `weather_alert_preference_backups_v1` is created lazily on the
+first authenticated backup operation; no manual D1 migration is needed.
+GET `/alert-preferences/backup` should return
+`{"available":true,"schema":1,"service":"alert-preference-backup"}`.
+This capability check is not a successful backup test.
+
+On Station → Weather notifications, verify local storage diagnostics; request
+persistent storage if it is not granted. Create a cloud backup and keep the
+recovery code in a password manager outside the PWA. Edits and explicit
+opt-outs sync only when an authenticated, linked backup exists and revisions
+match. A missing local record cannot overwrite the cloud copy. A complete
+storage loss requires the private code and explicit restore confirmation.
+The cloud backup never creates a Web Push subscription. Delete the backup with
+its code if no longer needed. Do not expose the code in URLs, screenshots or
+logs.
+
+Test with `node tests/alert-recovery.test.mjs` and the existing notification
+storage/preference tests. Check create/read/update/delete and a controlled
+storage-loss test in a disposable browser profile before relying on recovery.
+Do not clear the owner's current live app data just to test this release.
+
 ## Website releases
 
 1. Make changes in GitHub, then check the **Website release checks** workflow.
