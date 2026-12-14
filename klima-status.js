@@ -9,7 +9,7 @@
     if(a.state!=="accepted_not_display_verified")return "Upload failed"+(Number(a.http_status)>=100&&Number(a.http_status)<=599?" (HTTP "+Number(a.http_status)+")":"")+" · not yet verified";
     const age=now-Number(a.observation_epoch)*1000;
     if(!Number.isFinite(age)||age<0||age>=300000)return "Last upload stale · not yet verified";
-    return "Upload acknowledged · public display unverified";
+    return "Connected · uploads accepted";
   }
   const check=async()=>{
     const el=document.getElementById("klimaHealthText"),network=document.getElementById("klimaNetworkStatus");if(!el&&!network)return;
@@ -38,7 +38,7 @@
         return;
       }
       const age=Date.now()-Number(a.observation_epoch)*1000;
-      show(Number.isFinite(age)&&age>=0&&age<300000?"Upload acknowledged; public display not yet verified.":"Last acknowledged upload is stale or its time is unavailable.");
+      show(Number.isFinite(age)&&age>=0&&age<300000?"Connected · weather uploads accepted.":"Last acknowledged upload is stale or its time is unavailable.");
     }catch{if(network)network.textContent="Live upload status unavailable";if(el)el.textContent="Klima relay status unavailable; this does not indicate a core station outage.";}
   };
   document.addEventListener("DOMContentLoaded",()=>{check();document.getElementById("refreshButton")?.addEventListener("click",check);(globalThis.ParknacrossRefresh?.every||setInterval)(check,60000);});
