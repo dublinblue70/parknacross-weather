@@ -82,7 +82,7 @@ for(const [http_status,reason,pattern] of [[526,'provider_http_error',/certifica
   vm.runInNewContext(uiSource,{document:{getElementById:id=>id==='klimaHealthText'?el:null,addEventListener:(_,fn)=>{ready=fn;}},fetch:async()=>({ok:true,json:async()=>({klima:{configured:true,last_attempt:{state:'error',http_status,reason}}})}),AbortSignal,Date,setInterval:()=>{}});
   ready();await new Promise(r=>setImmediate(r));assert.match(el.textContent,pattern);
 }
-for(const [last_attempt,pattern] of [[{state:'error',http_status:302,transport:'http'},/HTTP \(unencrypted\).*redirect/],[{state:'accepted_not_display_verified',observation_epoch:epoch,transport:'http'},/HTTP \(unencrypted\).*Upload acknowledged/],[{state:'error',http_status:526,transport:'https'},/Transport changed/]]){
+for(const [last_attempt,pattern] of [[{state:'error',http_status:302,transport:'http'},/HTTP \(unencrypted\).*redirect/],[{state:'accepted_not_display_verified',observation_epoch:epoch,transport:'http'},/HTTP \(unencrypted\).*Connected.*uploads accepted/],[{state:'error',http_status:526,transport:'https'},/Transport changed/]]){
  const el={textContent:''};let ready;
  vm.runInNewContext(uiSource,{document:{getElementById:id=>id==='klimaHealthText'?el:null,addEventListener:(_,fn)=>{ready=fn;}},fetch:async()=>({ok:true,json:async()=>({klima:{configured:true,transport:'http',last_attempt}})}),AbortSignal,Date,setInterval:()=>{}});
  ready();await new Promise(r=>setImmediate(r));assert.match(el.textContent,pattern);
