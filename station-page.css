@@ -405,3 +405,9 @@ section.page-section:has(> .alert-settings-panel) + section.page-section {
 .station-measurements .station-context-grid { margin-top: 14px; }
 .station-measurements .station-context-grid article { min-width: 0; }
 .station-measurements .station-context-grid p + p { margin-top: 10px; }
+
+/* Optional preference recovery stays separate from the three delivery-status cards. */
+.alert-settings-panel .alert-recovery-card{margin:1rem 0;padding:1rem;border:1px solid var(--line,#263b49);border-radius:14px;min-width:0;}
+.alert-settings-panel .alert-recovery-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:.75rem;}
+.alert-settings-panel .alert-recovery-actions button{max-width:100%;white-space:normal;}
+@media (max-width:850px){.alert-settings-panel .alert-recovery-actions button{flex:1 1 11rem;}}
