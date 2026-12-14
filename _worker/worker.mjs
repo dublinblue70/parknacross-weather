@@ -2450,6 +2450,7 @@ const ALERT_BACKUP_TABLE='weather_alert_preference_backups_v1';
 async function handleAlertPreferenceBackup(request,env){
  const headers={'Cache-Control':'no-store','Vary':'Origin'};
  const reply=(value,status=200)=>json(value,status,headers);
+ if(request.method==='GET')return reply({available:!!env.DB,schema:1,service:'alert-preference-backup'});
  if(request.method!=='POST')return reply({error:'Method not allowed'},405);
  if(!['https://parknacrossweather.ie','https://www.parknacrossweather.ie'].includes(request.headers.get('Origin')))return reply({error:'Origin not allowed'},403);
  if(requestRateLimited(request,'alert-backup',30))return rateLimitedResponse();
