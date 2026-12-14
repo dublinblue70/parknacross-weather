@@ -59,7 +59,7 @@
   function refreshSaveStatus() {
     const diagnostic = document.getElementById('alertsPersistenceDetails');
     const storage = window.PWNotificationStorage?.diagnostics?.();
-    if (diagnostic && storage) diagnostic.textContent = settingsRestorePending ? 'Checking device backups…' : `Saved choice: ${storage.choice} · local record: ${storage.local?'present':'missing'} · IndexedDB: ${storage.indexedDB} · independent cache: ${storage.cache} · IndexedDB record: ${storage.indexedRecord||'not checked'} · cache record: ${storage.cacheRecord||'not checked'}${storage.checkedAt?' · backups checked '+new Date(storage.checkedAt).toLocaleString('en-IE'):''} · ${storage.restored?'recovered from backup':'no recovery needed'}${storage.consentAt?' · last enable/off choice '+new Date(storage.consentAt).toLocaleString('en-IE'):''} · browser permission: ${"Notification" in window ? Notification.permission : "unsupported"} · background choice: ${storage.background?"enabled":"not enabled"}${storage.savedAt?' · last saved '+new Date(storage.savedAt).toLocaleString('en-IE'):''}. Backup verification is not proof of push delivery.${storage.background?'':' Background alerts are off; enable them separately below for delivery when the site is closed.'}`;
+    if (diagnostic && storage) diagnostic.textContent = settingsRestorePending ? 'Checking device backups…' : `Saved choice: ${storage.choice} · local record: ${storage.local?'present':'missing'} · IndexedDB: ${storage.indexedDB} · independent cache: ${storage.cache} · IndexedDB record: ${storage.indexedRecord||'not checked'} · cache record: ${storage.cacheRecord||'not checked'}${storage.checkedAt?' · backups checked '+new Date(storage.checkedAt).toLocaleString('en-IE'):''} · ${storage.restored?'recovered from backup':storage.choice==='not found'?'no recoverable local choice':'no recovery needed'}${storage.consentAt?' · last enable/off choice '+new Date(storage.consentAt).toLocaleString('en-IE'):''} · browser permission: ${"Notification" in window ? Notification.permission : "unsupported"} · background choice: ${storage.background?"enabled":"not enabled"}${storage.savedAt?' · last saved '+new Date(storage.savedAt).toLocaleString('en-IE'):''} · persistent browser storage: ${storage.storagePersistence||'not checked'} · local write: ${storage.localWrite||'not attempted'} · IndexedDB write: ${storage.idbWrite||'not attempted'} · cache write: ${storage.cacheWrite||'not attempted'}${storage.lastCompleteAt?' · all copies verified '+new Date(storage.lastCompleteAt).toLocaleString('en-IE'):''}${storage.lossObservedAt?' · storage loss observed '+new Date(storage.lossObservedAt).toLocaleString('en-IE'):''}. Backup verification is not proof of push delivery.${storage.background?'':' Background alerts are off; enable them separately below for delivery when the site is closed.'}`;
     const overview = document.getElementById("alertsOverview");
     if (overview) {
       const selected = loadSettings();
@@ -67,6 +67,8 @@
       const state = settingsRestorePending ? "Restoring notification choices" : !selected.enabled ? (selected.explicitlyDisabled ? "Off on this device" : "No saved enabled choice") : canNotify() ? "Enabled on this device" : "Enabled choice saved; device permission needs checking";
       overview.textContent = `${state} · ${count} alert type${count === 1 ? "" : "s"} selected.`;
     }
+    const heading=document.getElementById('alertsSaveHeading');
+    if(heading)heading.textContent=settingsRestorePending?'Checking preferences':storage?.choice==='not found'?'No saved preferences':settingsStorageError?'Preferences not verified':'Notification preferences';
     const node = document.getElementById("alertsSaveStatus");
     if (node) {
       const saved = unsavedSettings !== null || readJSON(SETTINGS_KEY, null) !== null;
@@ -426,7 +428,7 @@
           if (permission === "default") permission = await Notification.requestPermission();
           if (permission === "granted") {
             saveSettings({ enabled: true, explicitlyDisabled: false });
-            try { Promise.resolve(navigator.storage?.persist?.()).catch(() => {}); } catch (_) {}
+            try { Promise.resolve(window.PWNotificationStorage?.requestPersistence?.()??navigator.storage?.persist?.()).catch(() => {}); } catch (_) {}
           }
         }
         // Keep the control locked until backup writes settle.
