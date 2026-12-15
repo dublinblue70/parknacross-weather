@@ -2154,7 +2154,7 @@ async function getBackupArdamineOutlook() {
   for (let i = 0; i < hours.time.length; i++) {
     const epoch = Number(hours.time[i]);
     if (!Number.isInteger(epoch) || epoch % 3600 !== 0 ||
-        epoch < now - 7200 || epoch > now + 30 * 3600) continue;
+        epoch < now - 7200 || epoch > now + 49 * 3600) continue;
     rows.set(epoch, {
       epoch,
       temperature_c: bounded(hours.temperature_2m[i], -40, 50),
