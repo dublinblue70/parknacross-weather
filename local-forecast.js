@@ -44,7 +44,7 @@
    if(date===todayKey&&hour<6)overnight.push(row);
    else if(date===todayKey&&hour<18)groups[0].push(row);
    else if((date===todayKey&&hour>=18)||(date===tomorrowKey&&hour<6))groups[1].push(row);
-   else if(date===tomorrowKey&&hour>=6)groups[2].push(row);
+   else if(date===tomorrowKey&&hour>=6&&hour<18)groups[2].push(row);
   }
   const periods=groups.map((rows,i)=>{
    if(!rows.length)return {label:['Today · remaining hours','Tonight','Tomorrow · available hours'][i],coverage:'No hourly coverage',summary:'',hours:[],rainHours:0,rainTotalMm:null,complete:false,text:i===0&&Number(today.hour)>=18?'Daytime has ended. See tonight’s forecast.':'Hourly forecast temporarily unavailable for this period.'};
