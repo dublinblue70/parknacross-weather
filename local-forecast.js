@@ -10,18 +10,21 @@
  const stamp=ms=>new Date(ms).toLocaleString('en-IE',{timeZone:TZ,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  function narrative(rows,i,complete){
   const rains=rows.filter(r=>r.rain!==null),temps=rows.filter(r=>r.temp!==null),winds=rows.filter(r=>r.wind!==null),bits=[];
-  if(complete){
+  const time=ms=>new Date(ms).toLocaleTimeString('en-IE',{timeZone:TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  if(rains.length){
    const wet=rains.filter(r=>r.rain>0),total=rains.reduce((sum,r)=>sum+r.rain,0);
-   if(!wet.length)bits.push('Dry');
+   const covered=rains.every((r,j)=>!j||r.ms===rains[j-1].ms+HOUR);
+   const window=complete?'':covered?' ('+time(rains[0].ms)+'–'+time(rains.at(-1).ms+HOUR)+')':' (available hours)';
+   if(!wet.length)bits.push('Dry'+window);
    else{
     const peak=wet.reduce((a,b)=>a.rain>=b.rain?a:b);
-    const when=new Date(peak.ms).toLocaleString('en-IE',{timeZone:TZ,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-    bits.push(`Rain ${number(total)} mm · Heaviest ${when}`);
+    const pattern=wet.length===rains.length?'Rain':wet.length<=rains.length/3?'Occasional rain':'Periods of rain';
+    bits.push(pattern+window+' · Around '+number(total)+' mm'+(wet.length>1?' · Heaviest around '+time(peak.ms):' · Around '+time(peak.ms)));
    }
-  }else bits.push('Rainfall data incomplete');
+  }
   if(temps.length)bits.push(range(temps.map(r=>r.temp),'°C'));
   if(winds.length)bits.push('Wind '+range(winds.map(r=>r.wind),'km/h'));
-  return bits.join(' · ')+'.';
+  return bits.length?bits.join(' · ')+'.':'Local forecast temporarily unavailable.';
  }
  function describe(feed,now=Date.now()){
   const fetched=Date.parse(feed?.fetched_at||'');
@@ -30,7 +33,7 @@
   const slots=new Map(),start=Math.ceil(now/HOUR)*HOUR;
   for(const raw of feed.points){
    const epoch=bounded(raw?.epoch,0,1e11),ms=epoch===null?NaN:epoch*1000;
-   if(!Number.isFinite(ms)||ms%HOUR!==0||ms<start||ms>now+26*HOUR)continue;
+   if(!Number.isFinite(ms)||ms%HOUR!==0||ms<start||ms>now+48*HOUR)continue;
    const temp=bounded(raw.temperature_c,-40,50),wind=bounded(raw.wind_kmh,0,200),rain=bounded(raw.rain_mm,0,100);
    if(temp!==null||wind!==null||rain!==null)slots.set(ms,{ms,temp,wind,rain});
   }
@@ -44,7 +47,7 @@
    else if(date===tomorrowKey&&hour>=6)groups[2].push(row);
   }
   const periods=groups.map((rows,i)=>{
-   if(!rows.length)return {label:['Today · remaining hours','Tonight','Tomorrow · available hours'][i],coverage:'No hourly coverage',summary:'',hours:[],rainTotalMm:null,complete:false,text:i===0&&Number(today.hour)>=18?'Daytime has ended. See tonight’s forecast.':'Hourly forecast temporarily unavailable for this period.'};
+   if(!rows.length)return {label:['Today · remaining hours','Tonight','Tomorrow · available hours'][i],coverage:'No hourly coverage',summary:'',hours:[],rainHours:0,rainTotalMm:null,complete:false,text:i===0&&Number(today.hour)>=18?'Daytime has ended. See tonight’s forecast.':'Hourly forecast temporarily unavailable for this period.'};
    const first=rows[0].ms,end=rows.at(-1).ms+HOUR,temps=rows.map(r=>r.temp).filter(v=>v!==null),winds=rows.map(r=>r.wind).filter(v=>v!==null),rains=rows.map(r=>r.rain).filter(v=>v!==null);
    const contiguous=rows.every((r,index)=>index===0||r.ms===rows[index-1].ms+HOUR);
    // Never call a partial night or day a complete precipitation total.
@@ -56,7 +59,7 @@
    const total=rains.reduce((sum,r)=>sum+r,0),rain=rains.length?`${complete?'Rain forecast':'Rain in available hours'}: ${number(total)} mm${complete&&total===0?' · Dry':''}`:'Rain forecast: Not available';
    const label=['Today','Tonight','Tomorrow'][i];
    const partial=!complete||temps.length!==rows.length||winds.length!==rows.length;
-   return {label,summary:narrative(rows,i,complete),coverage:`${stamp(first)} – ${stamp(end)} · Irish time${partial?' · partial coverage':''}`,text:`Temperature: ${range(temps,'°C')}\nWind (sustained): ${range(winds,'km/h')}\n${rain}`,hours:rows.map(r=>r.ms),rainTotalMm:complete?total:null,complete};
+   return {label,summary:narrative(rows,i,complete),coverage:`${stamp(first)} – ${stamp(end)} · Irish time${partial?' · partial coverage':''}`,text:`Temperature: ${range(temps,'°C')}\nWind (sustained): ${range(winds,'km/h')}\n${rain}`,hours:rows.map(r=>r.ms),rainHours:rains.length,rainTotalMm:complete?total:null,complete};
   });
   let restOfNight=null;
   if(overnight.length){const first=overnight[0].ms,end=overnight.at(-1).ms+HOUR,complete=overnight.every((r,i)=>r.rain!==null&&(!i||r.ms===overnight[i-1].ms+HOUR));restOfNight={label:'Rest of tonight',summary:narrative(overnight,3,complete),coverage:`${stamp(first)} – ${stamp(end)} · Irish time`};}
@@ -82,29 +85,23 @@
  }
  function renderComparison(primary,secondary,now=Date.now()){
   const first=describe(primary,now);
+  const backup=secondary?.fallback===true&&secondary?.source==='Open-Meteo'?describe(secondary,now):null;
   const results=secondary?compare(primary,secondary,now):null;
   if(!first)return;
   ['Today','Tonight','Tomorrow'].forEach((name,i)=>{
    const node=$('forecast'+name+'Comparison'),summary=$('forecast'+name+'Summary');
    if(!node)return;
-   const period=first.periods[i],match=results?.[i];
-   node.hidden=false;node.dataset.level='neutral';
-   if(primary?.fallback===true){
-    node.textContent='Open-Meteo backup only · no independent model comparison.';
-   }else if(match){
-    if(match.disagree){
-     node.dataset.level='disagreement';
-     node.textContent=`Rainfall uncertain: Met Éireann ${number(match.primaryMm)} mm vs Open-Meteo ${number(match.otherMm)} mm over the same ${match.hours} hours. Models disagree.`;
-     if(summary)summary.textContent='Rainfall amount uncertain · the two forecast models differ significantly.';
-    }else{
-     node.textContent=`Rain cross-check: Open-Meteo ${number(match.otherMm)} mm vs Met Éireann ${number(match.primaryMm)} mm (same hours).`;
-    }
-   }else if(period?.rainTotalMm!==null&&period?.rainTotalMm!==undefined&&period.rainTotalMm>=15){
-    node.textContent='High rainfall model estimate · independent comparison unavailable. Exact amount uncertain.';
-   }else if(period?.hours?.length){
-    node.textContent=secondary?'Independent hourly comparison incomplete · no reliable model agreement check.':'Independent model check unavailable · amounts are estimates.';
-   }else{
-    node.hidden=true;node.textContent='';
+   const period=first.periods[i],match=results?.[i],alternative=backup?.periods[i];
+   // Prefer the official forecast; use a clearly attributed backup for a more complete period only.
+   const useBackup=primary?.fallback!==true&&alternative?.rainHours>0&&!period.complete&&(alternative.complete||alternative.rainHours>(period.rainHours||0));
+   if(summary)summary.textContent=useBackup?alternative.summary:period.summary;
+   if($('forecast'+name+'Coverage'))$('forecast'+name+'Coverage').textContent=(useBackup?alternative.coverage+' · Open-Meteo backup':period.coverage);
+   if($('forecast'+name))$('forecast'+name).textContent=useBackup?alternative.text:period.text;
+   node.hidden=true;node.textContent='';node.dataset.level='neutral';
+   if(useBackup){node.hidden=false;node.textContent='Open-Meteo backup forecast for this period.';return;}
+   if(match){
+    node.hidden=false;
+    node.textContent=`Rain model cross-check: Met Éireann ${number(match.primaryMm)} mm · Open-Meteo ${number(match.otherMm)} mm (same hours).`;
    }
   });
  }
@@ -129,7 +126,7 @@
   const note = document.querySelector('.forecast-local-note');
   if (note) note.textContent = backup
     ? 'Open-Meteo backup forecast. Only available hours are shown.'
-    : 'Ardamine hourly forecast. Only available hours are shown; tomorrow may be partial.';
+    : 'Met Éireann is the main forecast. Open-Meteo fills periods with better hourly coverage, where available.';
   window.dispatchEvent(new CustomEvent("parknacross:local-forecast",{detail:feed}));
   ['Today','Tonight','Tomorrow'].forEach((name,i)=>{
    $('forecast'+name+'Label').textContent=result.periods[i].label;
