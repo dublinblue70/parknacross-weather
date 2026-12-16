@@ -117,7 +117,6 @@
       group("#planningHeading","compass");
       group("#rainOutlookHeading","cloudRain");
       group("#coastalCompassHeading","wind");
-      group("#laundryDryingHeading","wind");
       group("#todaySkyHeading","camera");
       group("#weatherWindowHeading","cloudSun");
       group("#wearTodayHeading","umbrella");
