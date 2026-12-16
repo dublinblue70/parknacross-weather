@@ -15,7 +15,7 @@
    while(section.firstChild)body.append(section.firstChild);
    const preferenceKey='parknacross:section:'+body.id;let expanded=false;try{expanded=localStorage.getItem(preferenceKey)==='open';}catch(_){}
    const remember=open=>{try{localStorage.setItem(preferenceKey,open?'open':'closed');}catch(_){}};
-   const button=document.createElement('button');button.type='button';button.className='mobile-detail-toggle';button.setAttribute('aria-controls',body.id);button.setAttribute('aria-expanded','false');button.textContent=selector==="#soilPanel"?`▶ ${label}`:`${label} ▾`;body.dataset.collapsed='true';section.append(button,body);
+   const button=document.createElement('button');button.type='button';button.className='mobile-detail-toggle';button.setAttribute('aria-controls',body.id);button.setAttribute('aria-expanded','false');button.textContent=selector==="#soilPanel"?label:`${label} ▾`;body.dataset.collapsed='true';section.append(button,body);
    if(selector==='#forecast'){
      // The detailed forecast remains optional on mobile, but three short,
      // live-updating period summaries stay visible when it is collapsed.
@@ -27,8 +27,8 @@
      }
      section.insertBefore(preview,body);
    }
-   if(expanded){button.setAttribute('aria-expanded','true');body.dataset.collapsed='false';button.textContent=selector==="#soilPanel"?`▼ ${label}`:`${label} ▴`;}
-   button.addEventListener('click',()=>{const open=button.getAttribute('aria-expanded')!=='true';button.setAttribute('aria-expanded',String(open));body.dataset.collapsed=String(!open);button.textContent=selector==="#soilPanel"?`${open?'▼':'▶'} ${label}`:`${label} ${open?'▴':'▾'}`;remember(open);if(open){window.dispatchEvent(new Event('resize'));
+   if(expanded){button.setAttribute('aria-expanded','true');body.dataset.collapsed='false';button.textContent=selector==="#soilPanel"?label:`${label} ▴`;}
+   button.addEventListener('click',()=>{const open=button.getAttribute('aria-expanded')!=='true';button.setAttribute('aria-expanded',String(open));body.dataset.collapsed=String(!open);button.textContent=selector==="#soilPanel"?label:`${label} ${open?'▴':'▾'}`;remember(open);if(open){window.dispatchEvent(new Event('resize'));
      // Wait for chart layout and browser scroll anchoring before positioning
      // the newly opened mobile section. Otherwise the following section can
      // remain anchored in view, taking the visitor to the bottom of the charts.
