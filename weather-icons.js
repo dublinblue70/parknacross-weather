@@ -119,7 +119,7 @@
       group("#coastalCompassHeading","wind");
       group("#todaySkyHeading","camera");
       group("#weatherWindowHeading","cloudSun");
-      group("#wearTodayHeading","umbrella");
+
       group("#soilHeading","sprout");
       group("#soilWateringHeading","drop","small");
       group("#climateHeading","archive");
