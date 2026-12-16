@@ -585,6 +585,40 @@
       }
     }
   </style>
+  <style id="additional-station-readings-style">
+    body.dashboard-page .additional-readings-card {
+      padding: 4px 15px 12px;
+      border: 1px solid var(--line-strong, rgba(174,210,232,.25));
+      border-radius: 12px;
+      background: rgba(174,210,232,.035);
+      min-width: 0;
+    }
+    body.dashboard-page .additional-readings-list { margin: 0; }
+    body.dashboard-page .additional-readings-list > div {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+      align-items: baseline;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--line, #263b49);
+      font-size: .86rem;
+      line-height: 1.5;
+    }
+    body.dashboard-page .additional-readings-list > div:last-child { border-bottom: 0; }
+    body.dashboard-page .additional-readings-list dt { color: var(--muted); }
+    body.dashboard-page .additional-readings-list dd {
+      margin: 0;
+      color: var(--text);
+      text-align: right;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+    body.dashboard-page .additional-readings-list dd strong { font-weight: 650; }
+    body.dashboard-page .additional-readings-card .rain-evidence-disclosure { margin-top: 2px; }
+    @media (max-width:560px) {
+      body.dashboard-page .additional-readings-card { padding-inline: 12px; }
+    }
+  </style>
 </head>
 
   <body class="weather-neutral dashboard-page">
@@ -815,125 +849,35 @@
           <div class="section-heading">
             <div>
               <span class="section-eyebrow">Live observations</span>
-              <h2 id="observationsHeading">Station readings</h2>
+              <h2 id="observationsHeading">Additional station readings</h2>
             </div>
             <div class="trend-summary">
               <span>3h temperature <strong id="temp3h">--</strong></span>
               <span>3h pressure <strong id="pressure3h">--</strong></span>
             </div>
           </div>
-
-          <div class="metric-grid">
-            <article class="metric-panel">
-              <div class="metric-head">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M14 14.8V5a4 4 0 1 0-8 0v9.8a6 6 0 1 0 8 0Z" />
-                  <path d="M10 5v10" />
-                </svg>
-                <span>Temperature</span>
-              </div>
-              <div class="metric-value">
-                <span class="v" id="tempVal">--</span><span class="u">°C</span>
-              </div>
-              <div class="metric-sub">
-                Feels like <strong id="feelsVal">--</strong><br />Today
-                <span id="tempMin">--</span>° → <span id="tempMax">--</span>°
-              </div>
-            </article>
-
-            <article class="metric-panel">
-              <div class="metric-head">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 2s6 6.6 6 12a6 6 0 0 1-12 0c0-5.4 6-12 6-12Z" />
-                </svg>
-                <span>Humidity</span>
-              </div>
-              <div class="metric-value">
-                <span class="v" id="humVal">--</span><span class="u">%</span>
-              </div>
-              <div class="metric-sub">
-                Dew point <strong id="dewVal">--</strong><br />Comfort
-                <strong id="comfortVal">--</strong>
-              </div>
-            </article>
-
-            <article class="metric-panel">
-              <div class="metric-head">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"
-                  />
-                </svg>
-                <span>Wind</span>
-              </div>
-              <div class="metric-value">
-                <span class="v" id="windVal">--</span
-                ><span class="u">km/h</span>
-              </div>
-              <div class="metric-sub">
-                Gust <strong id="gustVal">--</strong><br /><span id="dirVal"
-                  >--</span
-                >
-              </div>
-            </article>
-
-            <article class="metric-panel">
-              <div class="metric-head">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M7 10c0-3 5-8 5-8s5 5 5 8a5 5 0 0 1-10 0Z" />
-                  <path d="M5 22h14" />
-                </svg>
-                <span>Rain</span>
-              </div>
-              <div class="metric-value">
-                <span class="v" id="rainVal">--</span><span class="u">mm</span>
-              </div>
-              <div class="metric-sub">
-                Current rate <strong id="rainRateVal">--</strong>
-                <small class="source-note">Dedicated tipping-bucket rain gauge</small>
-              </div>
-              <details class="rain-evidence-disclosure">
-                <summary>How rain status is determined</summary>
-                <div id="rainEvidence" role="status">Checking recent rain evidence…</div>
-              </details>
-            </article>
-
-            <article class="metric-panel">
-              <div class="metric-head">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="m12 12 4-4M12 5v2M5 12h2M17 12h2" />
-                </svg>
-                <span>Sea-level pressure</span>
-              </div>
-              <div class="metric-value">
-                <span class="v" id="pressureVal">--</span
-                ><span class="u">hPa</span>
-              </div>
-              <div class="metric-sub">
-                <strong id="pressureTrend">--</strong><br />24h change
-                <strong id="pressureChange">--</strong>
-              </div>
-            </article>
-
-            <article class="metric-panel">
-              <div class="metric-head">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <circle cx="12" cy="12" r="4" />
-                  <path
-                    d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
-                  />
-                </svg>
-                <span>Solar / UV</span>
-              </div>
-              <div class="metric-value">
-                <span class="v" id="solarVal">--</span
-                ><span class="u">W/m²</span>
-              </div>
-              <div class="metric-sub">
-                UV index <strong id="uvVal">--</strong>
-              </div>
-            </article>
+          <div class="additional-readings-card">
+            <dl class="additional-readings-list">
+              <div><dt>Humidity comfort</dt><dd><strong id="comfortVal">--</strong></dd></div>
+              <div><dt>Wind direction</dt><dd><strong id="dirVal">--</strong></dd></div>
+              <div><dt>Current rain rate</dt><dd><strong id="rainRateVal">--</strong></dd></div>
+              <div><dt>24h pressure change</dt><dd><strong id="pressureChange">--</strong></dd></div>
+              <div><dt>Solar radiation</dt><dd><strong id="solarVal">--</strong> W/m²</dd></div>
+              <div><dt>UV index</dt><dd><strong id="uvVal">--</strong></dd></div>
+            </dl>
+            <details class="rain-evidence-disclosure">
+              <summary>How rain status is determined</summary>
+              <div id="rainEvidence" role="status">Checking recent rain evidence…</div>
+            </details>
+          </div>
+          <!-- Legacy readout targets remain available to existing station scripts.
+               Their values are already displayed in Current conditions / Today's highs. -->
+          <div hidden aria-hidden="true" style="display:none">
+            <span id="tempVal"></span><span id="feelsVal"></span>
+            <span id="tempMin"></span><span id="tempMax"></span>
+            <span id="humVal"></span><span id="dewVal"></span>
+            <span id="windVal"></span><span id="gustVal"></span>
+            <span id="rainVal"></span><span id="pressureVal"></span><span id="pressureTrend"></span>
           </div>
         </section>
 
