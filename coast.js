@@ -29,7 +29,7 @@
    if(swimState.seaText)parts.push(`water temperature ${swimState.seaText}`);
    if(usable(swimState.wind)){const calm=Number(swimState.wind)<1,light=Number(swimState.wind)<5,direction=!light&&usable(swimState.direction)?` ${comp(swimState.direction)}`:"";const exposure=swimState.exposure?` · ${swimState.exposure.toLowerCase()}`:"";parts.push(calm?`calm wind ${n(swimState.wind)} km/h · direction unavailable`:light?`light / variable wind ${n(swimState.wind)} km/h · direction unreliable`:`wind ${n(swimState.wind)} km/h${direction}${exposure}`);}
    if(usable(swimState.rain)&&Number(swimState.rain)>0)parts.push(`rain rate ${n(swimState.rain)} mm/h`);else if(usable(swimState.rain))parts.push("no rain detected at the station");
-   if(swimState.tide)parts.push(swimState.tide);
+   // The Marine Institute model is retained for comparison only; do not promote its tide times in the swim summary.
    if(swimState.warning)parts.push(swimState.warning);
    set("swimSummary",parts.length?`${parts.map(part=>part.charAt(0).toUpperCase()+part.slice(1)).join(". ")}. Check the official forecast and assess conditions at the water yourself.`:"Conditions are temporarily unavailable. Check official forecasts before travelling.");
    if(swimState.observedAt){const ms=sourceEpoch(swimState.observedAt);if(ms!==null)set("swimUpdated",`Parknacross station reading · observed ${formatSourceStamp(ms)}.`);}
