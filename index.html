@@ -622,6 +622,7 @@
 <style id="hide-forecast-model-crosscheck">body.dashboard-page #forecast .forecast-comparison { display: none !important; }</style>
 <style id="deduplicate-forecast-details">body.dashboard-page #forecast .forecast-description:not(:empty) + p { display:none !important; }</style>
 <style>body.dashboard-page #planning > .wear-today-section { grid-column:1 / -1; min-width:0; }</style>
+<style id="wear-disclosure-style">body.dashboard-page #planning > .wear-today-section {padding:0;border:1px solid var(--line-strong);border-radius:12px;background:rgba(174,210,232,.035);margin:0;} body.dashboard-page #planning > .wear-today-section > summary {cursor:pointer;padding:12px 15px;font-size:.9rem;font-weight:650;list-style-position:inside;} body.dashboard-page #wearTodayHeading .wx-svg-icon {display:none;} body.dashboard-page .wear-disclosure-body {padding:0 15px 15px;} body.dashboard-page .wear-disclosure-body > p:first-child {color:var(--muted);margin:0 0 12px;} @media(max-width:560px){body.dashboard-page #planning > .wear-today-section > summary{padding:11px 12px;}body.dashboard-page .wear-disclosure-body{padding:0 12px 12px;}}</style>
 </head>
 
   <body class="weather-neutral dashboard-page">
@@ -932,13 +933,8 @@
 <p class="lp-summary" data-laundry-summary role="status">Checking the next day’s forecast…</p>
 <ul class="laundry-window-list" data-laundry-windows aria-label="Forecast outdoor laundry drying windows"></ul>
 </article></details>
-        <section class="page-section wear-today-section" data-dashboard-extra="clothes" aria-labelledby="wearTodayHeading">
-          <div class="section-heading compact-heading">
-            <div>
-              <h2 id="wearTodayHeading">What to wear outdoors</h2>
-              <p id="wearContext">Building suggestions from the latest Parknacross observation…</p>
-            </div>
-          </div>
+        <details class="page-section wear-today-section" data-dashboard-extra="clothes" aria-labelledby="wearTodayHeading">
+          <summary><strong id="wearTodayHeading">What to wear outdoors</strong></summary><div class="wear-disclosure-body"><p id="wearContext">Building suggestions from the latest Parknacross observation…</p>
           <div class="two-column-cards">
             <article class="info-card">
               <span class="section-eyebrow">Main layers</span>
@@ -952,7 +948,7 @@
             </article>
           </div>
           <p class="source-note">Land-based clothing guidance from the latest local station reading—not a full-day forecast. Personal comfort and conditions away from Parknacross may vary.</p>
-        </section>
+        </div></details>
 </section>
 
 
