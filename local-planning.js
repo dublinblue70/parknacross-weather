@@ -160,7 +160,7 @@
   async function loadRain(){if((!rain&&!laundry)||rainLoading)return;rainLoading=true;const buttons=[rain?.querySelector('button'),laundry?.querySelector('button')].filter(Boolean);buttons.forEach(b=>b.disabled=true);try{forecast=await (window.ParknacrossForecastService?.get?.()||get('/outdoor-outlook'));}catch{forecast=null;}finally{rainLoading=false;buttons.forEach(b=>b.disabled=false);renderRain();renderLaundry();}}
   async function loadWind(){if((!wind&&!rain)||windLoading)return;windLoading=true;try{current=await get('/current');}catch{current=null;}finally{windLoading=false;renderWind();renderRain();}}
   rain?.querySelector('button').addEventListener('click',()=>{loadRain();loadWind();});
-  laundry?.querySelector('button').addEventListener('click',loadRain);
+  laundry?.querySelector('button')?.addEventListener('click',loadRain);
   window.addEventListener('parknacross:current-observation',e=>{current=e.detail?.current||null;renderWind();renderRain();});
   window.addEventListener('parknacross:local-forecast',e=>{if(e.detail?.points){forecast=e.detail;renderRain();renderLaundry();}});
   loadRain();loadWind();
