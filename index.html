@@ -866,10 +866,7 @@
               <div><dt>Solar radiation</dt><dd><strong id="solarVal">--</strong> W/m²</dd></div>
               <div><dt>UV index</dt><dd><strong id="uvVal">--</strong></dd></div>
             </dl>
-            <details class="rain-evidence-disclosure">
-              <summary>How rain status is determined</summary>
-              <div id="rainEvidence" role="status">Checking recent rain evidence…</div>
-            </details>
+            <div hidden aria-hidden="true" style="display:none"><div id="rainEvidence"></div></div>
           </div>
           <!-- Legacy readout targets remain available to existing station scripts.
                Their values are already displayed in Current conditions / Today's highs. -->
