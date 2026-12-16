@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "sampled_at": "2026-12-16T02:57:22.931558+00:00",
+  "station_day": "2026-12-15",
+  "daily_rain_mm": 18.5,
+  "daily_status": "observed",
+  "daily_source": "https://parknacross-weather.dave-s-carter.workers.dev",
+  "antecedent_7_completed_days_mm": 4.1000000000000005,
+  "antecedent_days_with_data": 7,
+  "rain_events_status": "available",
+  "rain_events": [
+    {
+      "start_at": "2026-12-15T10:15:00+00:00",
+      "end_at": "2026-12-16T02:50:00+00:00",
+      "total_mm": 17.2,
+      "peak_rate_mm_h": 5.4,
+      "duration_minutes": 1000.0,
+      "active": true
+    }
+  ],
+  "event_filter": "total >= 10 mm or peak rate >= 10 mm/h; research only; overlapping 2-day windows; not exhaustive",
+  "cahore": {
+    "status": "observed",
+    "observed_at": "2026-12-16T02:45:00+00:00",
+    "water_level_m": 1.319,
+    "datum": "local staff gauge zero",
+    "source": "OPW Cahore Pier 11061"
+  },
+  "boleany": {
+    "status": "observed",
+    "observed_at": "2026-12-16T02:45:00+00:00",
+    "water_level_m": 0.955,
+    "datum": "local staff gauge zero",
+    "source": "OPW Boleany 11001"
+  },
+  "warnings": {
+    "status": "feed_observed",
+    "checked_at": "2026-12-16T02:57:23.636000+00:00",
+    "items": [],
+    "scope": "Worker warning feed labelled Wexford; geographic applicability not independently verified"
+  },
+  "limitations": "Once-daily snapshot. Gauge values have different timestamps and datums; not event peaks. Rainfall totals are provisional and gaps may exist. No verified flooding inferred."
+}
