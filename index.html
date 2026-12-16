@@ -537,6 +537,31 @@
     <meta name="msapplication-config" content="browserconfig.xml?v=20261118-coastal-icons">
 <link rel="stylesheet" href="sensor-health.css?v=20261121-station-relocation">
     <link rel="stylesheet" href="site-design.css?v=20261121-coastal-ui-v1">
+  <style id="laundry-planning-visibility">
+    /* Keep this disclosure accessible independently of cached dashboard styles. */
+    body.dashboard-page #planning > #laundryPlanningCard {
+      display: block;
+      visibility: visible;
+      opacity: 1;
+    }
+    body.dashboard-page #laundryPlanningCard > summary {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+      color: var(--text, #e7f1f6);
+      cursor: pointer;
+      list-style: none;
+    }
+    body.dashboard-page #laundryPlanningCard > summary > #laundryDryingHeading {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: .9rem;
+      font-weight: 650;
+      line-height: 1.4;
+      visibility: visible;
+    }
+  </style>
 </head>
 
   <body class="weather-neutral dashboard-page">
@@ -935,7 +960,7 @@
         <section class="local-planning" id="planning" aria-labelledby="planningHeading">
           <a class="local-planning-quick" href="rain.html#rainOutlookHeading"><strong>Rain outlook</strong><span>Next six hours</span></a>
           <a class="local-planning-quick" href="coast.html#coastalCompassHeading"><strong>Sea &amp; Swim</strong><span>Wind, tides and sea conditions</span></a>
-          <details class="local-planning-card dashboard-planning-extra"><summary><span id="laundryDryingHeading">Laundry drying windows</span></summary><article class="local-planning-card" data-laundry-window aria-labelledby="laundryDryingHeading">
+          <details class="local-planning-card dashboard-planning-extra" id="laundryPlanningCard"><summary><span id="laundryDryingHeading">Laundry drying windows</span></summary><article class="local-planning-card" data-laundry-window aria-labelledby="laundryDryingHeading">
 <header><p class="lp-label">Next 24 hours · Ardamine</p><button type="button" aria-label="Refresh laundry drying forecast">Refresh</button></header>
 <p class="lp-summary" data-laundry-summary role="status">Checking the next day’s forecast…</p>
 <ul class="laundry-window-list" data-laundry-windows aria-label="Forecast outdoor laundry drying windows"></ul>
