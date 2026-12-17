@@ -28,11 +28,6 @@
 <style>
 .compact-tides .section-heading{margin-bottom:8px}
 .compact-tides .section-heading p{margin:4px 0 0}
-.compact-tides #tideFreshness{margin:0 0 12px;font-size:.85rem}
-.compact-tides .tide-item time{font-size:1.15rem;font-weight:600;color:inherit}
-.compact-tides .tide-caveat{margin-top:8px}
-@media(max-width:700px){.compact-tides .tide-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.compact-tides .tide-item{padding:12px;min-width:0}.compact-tides .tide-item strong{margin:5px 0 3px}.compact-tides .tide-item b{margin-top:4px}}
-@media(max-width:300px){.compact-tides .tide-list{grid-template-columns:1fr}}
 </style>
 </head>
 <body><div class="shell">
@@ -74,8 +69,7 @@
 <article class="climate-card"><span>Coastal wind</span><span class="source-badge source-observed card-source">Observed locally</span><strong id="coastExposure">--</strong><small id="coastExposureDetail">Based on Parknacross wind direction</small></article></section>
 <p id="coastLocalFreshness" class="source-note" role="status" aria-live="polite">Checking the Parknacross observation time…</p>
 
-<section class="page-section compact-tides"><div class="section-heading"><div><span class="section-eyebrow">Tides</span><h2>Local tide predictions</h2><p>Courtown · Poulshone coastal guide</p></div></div><article class="info-card"><div class="back-links"><a href="https://tideways.uk/tide-times/courtown-0607" target="_blank" rel="noopener noreferrer">View Courtown tide times ↗</a></div><p>ADMIRALTY high and low tide predictions via Tideways.</p><p class="source-note">Local conditions may differ from predictions. Not for navigation or swimming-safety decisions.</p></article><details class="tide-local-explanation"><summary>Marine Institute model comparison</summary><p class="source-note">Courtown North Beach estimates can differ substantially from the published Courtown tide times. Use these for comparison only.</p><p id="tideFreshness" class="source-freshness">Checking model predictions…</p><p><strong id="nextTide">--</strong> <span id="nextTideTime">Loading model tide state…</span></p><div id="tideList" class="tide-list"><div class="empty-state">Loading tide predictions…</div></div>
-<p class="source-note tide-caveat">Courtown North Beach model predictions, not Poulshone measurements. Heights relative to model mean sea level. High and low times estimated from sampled model levels. <a href="https://erddap.marine.ie/erddap/tabledap/imiTidePredictionEpa.html">Marine Institute data</a> (CC BY 4.0). Not for navigation or swimming-safety decisions.</p></details>
+<section class="page-section compact-tides"><div class="section-heading"><div><span class="section-eyebrow">Tides</span><h2>Local tide predictions</h2><p>Courtown · Poulshone coastal guide</p></div></div><article class="info-card"><div class="back-links"><a href="https://tideways.uk/tide-times/courtown-0607" target="_blank" rel="noopener noreferrer">View Courtown tide times ↗</a></div><p>ADMIRALTY high and low tide predictions via Tideways.</p><p class="source-note">Local conditions may differ from predictions. Not for navigation or swimming-safety decisions.</p></article>
 <details class="tide-local-explanation"><summary>Why are our local tides unusual?</summary><p>Between Courtown and Cahore, tidal waves interact near an area called an amphidromic point, where the main tidal rise and fall is very small. Around Ardamine and Poulshone, this can mean smaller changes in sea level and unequal times between high and low tide.</p></details></section>
 <section class="page-section" aria-labelledby="cahoreWaterHeading">
   <article class="info-card cahore-water-level">
@@ -94,7 +88,7 @@
     <span>© <span id="year"></span> Parknacross Weather</span>
     <span>Hyperlocal weather observations · Ardamine, Co. Wexford, Ireland</span>
   <nav class="footer-links" aria-label="Parknacross Weather links"><a href="mailto:info@parknacrossweather.ie" aria-label="Email Parknacross Weather">Email</a><span aria-hidden="true">·</span><a href="https://www.facebook.com/1361994206992789" target="_blank" rel="noopener noreferrer" aria-label="Parknacross Weather on Facebook">Facebook</a><span aria-hidden="true">·</span><a href="https://x.com/ParknacrossWx" target="_blank" rel="noopener noreferrer" aria-label="Parknacross Weather on X, @ParknacrossWx">X</a><span aria-hidden="true">·</span><a href="install.html">Install help</a><span aria-hidden="true">·</span><a href="privacy.html">Privacy</a></nav></footer>
-</div><script src="offline.js?v=20261010-v38-4-190"></script><script src="site-config.js?v=20261010-v38-4-188"></script><script src="source-freshness.js?v=20261026-v38-4-232"></script><script src="coast.js?v=20261216-tide-comparison"></script><script src="cahore-waterlevel.js?v=20261113-cahore-level"></script><!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b083ca8b82ed4345a3812eb55bdb871c"}'></script><!-- End Cloudflare Web Analytics -->
+</div><script src="offline.js?v=20261010-v38-4-190"></script><script src="site-config.js?v=20261010-v38-4-188"></script><script src="source-freshness.js?v=20261026-v38-4-232"></script><script src="coast.js?v=20261217-tide-streamlined"></script><script src="cahore-waterlevel.js?v=20261113-cahore-level"></script><!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b083ca8b82ed4345a3812eb55bdb871c"}'></script><!-- End Cloudflare Web Analytics -->
 <script src="pwa-update.js?v=20261008-v38-4-170"></script>
 <script src="accessibility.js?v=20260924-v38-4-97"></script>
 <script src="navigation.js?v=20261121-coastal-ui-v1"></script>
