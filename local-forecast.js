@@ -26,6 +26,46 @@
   if(winds.length)bits.push('Wind '+range(winds.map(r=>r.wind),'km/h'));
   return bits.length?bits.join(' · ')+'.':'Local forecast temporarily unavailable.';
  }
+ // Plain-language outlooks use only the same hourly values as the figures.
+ function outlook(rows,i,complete){
+  if(!rows.length)return '';
+  const rains=rows.filter(r=>r.rain!==null),temps=rows.filter(r=>r.temp!==null),winds=rows.filter(r=>r.wind!==null),bits=[];
+  const partial=!complete||temps.length!==rows.length||winds.length!==rows.length;
+  const night=i===1||i===3;
+  const mean=values=>values.reduce((sum,value)=>sum+value,0)/values.length;
+  if(rains.length){
+   const wet=rains.filter(r=>r.rain>0),total=wet.reduce((sum,r)=>sum+r.rain,0);
+   if(!wet.length)bits.push('dry conditions');
+   else{
+    const peak=Math.max(...wet.map(r=>r.rain)),light=peak<=1;
+    let rain=complete&&wet.length===rains.length?(light?'light rain throughout':'rain throughout')
+      :complete&&wet.length<=rains.length/3?(total<=1?'mostly dry weather with a little rain':light?'occasional light rain':'occasional rain')
+      :light?'light rain at times':'rain at times';
+    // Mention timing only if all wet hours share the same local part of day.
+    if(wet.length<rains.length){
+     const phases=wet.map(r=>{const hour=Number(parts(r.ms).hour);return hour<6?'overnight':hour<12?'in the morning':hour<16?'in the afternoon':hour<18?'late in the afternoon':'in the evening';});
+     if(phases.every(phase=>phase===phases[0]))rain+=' '+phases[0];
+    }
+    bits.push(rain);
+   }
+  }
+  if(temps.length){
+   const values=temps.map(r=>r.temp),typical=night?mean(values):Math.max(...values);
+   bits.push(typical<=3?'cold temperatures':typical<=7?'chilly temperatures':typical<=12?'cool temperatures':typical<=18?'mild temperatures':typical<=24?'warm temperatures':'very warm temperatures');
+  }
+  if(winds.length){
+   const values=winds.map(r=>r.wind),peak=Math.max(...values);
+   let wind=peak<=5?'calm or light winds':peak<20?'light winds':peak<33?'breezy spells':peak<50?'strong winds at times':'very strong winds at times';
+   if(!partial&&values.length>=6&&peak>=20){
+    const first=mean(values.slice(0,3)),last=mean(values.slice(-3));
+    if(first-last>=8)wind=peak>=33?'strong but easing winds':'easing winds';
+    else if(last-first>=8)wind=peak>=33?'strengthening winds':'winds picking up';
+   }
+   bits.push(wind);
+  }
+  const phrase=bits.length>1?bits.slice(0,-1).join(', ')+' and '+bits.at(-1):bits[0];
+  return (partial?'The available forecast suggests ':'Expect ')+phrase+'.'+(!rains.length?' Rainfall is uncertain.':'');
+ }
  function describe(feed,now=Date.now()){
   const fetched=Date.parse(feed?.fetched_at||'');
   if(!Number.isFinite(fetched)||fetched>now+90000||now-fetched>90*60000||!Array.isArray(feed?.points))return null;
@@ -47,22 +87,23 @@
    else if(date===tomorrowKey&&hour>=6&&hour<18)groups[2].push(row);
   }
   const periods=groups.map((rows,i)=>{
-   if(!rows.length)return {label:['Today · remaining hours','Tonight','Tomorrow · available hours'][i],coverage:'No hourly coverage',summary:'',hours:[],rainHours:0,rainTotalMm:null,complete:false,text:i===0&&Number(today.hour)>=18?'Daytime has ended. See tonight’s forecast.':'Hourly forecast temporarily unavailable for this period.'};
+   if(!rows.length)return {label:['Today · remaining hours','Tonight','Tomorrow · available hours'][i],coverage:'No hourly coverage',summary:'',outlook:'',hours:[],rainHours:0,rainTotalMm:null,complete:false,text:i===0&&Number(today.hour)>=18?'Daytime has ended. See tonight’s forecast.':'Hourly forecast temporarily unavailable for this period.'};
    const first=rows[0].ms,end=rows.at(-1).ms+HOUR,temps=rows.map(r=>r.temp).filter(v=>v!==null),winds=rows.map(r=>r.wind).filter(v=>v!==null),rains=rows.map(r=>r.rain).filter(v=>v!==null);
    const contiguous=rows.every((r,index)=>index===0||r.ms===rows[index-1].ms+HOUR);
    // Never call a partial night or day a complete precipitation total.
    const firstLocal=parts(first),endLocal=parts(end);
-   const fullWindow=i===0?(key(endLocal)===todayKey&&Number(endLocal.hour)===18)
+   const firstDayHour=parts(start);
+   const fullWindow=i===0?((first===start||(key(firstDayHour)===todayKey&&Number(firstDayHour.hour)<6&&key(firstLocal)===todayKey&&Number(firstLocal.hour)===6))&&key(endLocal)===todayKey&&Number(endLocal.hour)===18)
      :i===1?(key(firstLocal)===todayKey&&Number(firstLocal.hour)===18&&key(endLocal)===tomorrowKey&&Number(endLocal.hour)===6)
      :(key(firstLocal)===tomorrowKey&&Number(firstLocal.hour)===6&&key(endLocal)===tomorrowKey&&Number(endLocal.hour)===18);
    const complete=contiguous&&rains.length===rows.length&&fullWindow;
    const total=rains.reduce((sum,r)=>sum+r,0),rain=rains.length?`${complete?'Rain forecast':'Rain in available hours'}: ${number(total)} mm${complete&&total===0?' · Dry':''}`:'Rain forecast: Not available';
    const label=['Today','Tonight','Tomorrow'][i];
    const partial=!complete||temps.length!==rows.length||winds.length!==rows.length;
-   return {label,summary:narrative(rows,i,complete),coverage:`${stamp(first)} – ${stamp(end)} · Irish time${partial?' · partial coverage':''}`,text:`Temperature: ${range(temps,'°C')}\nWind (sustained): ${range(winds,'km/h')}\n${rain}`,hours:rows.map(r=>r.ms),rainHours:rains.length,rainTotalMm:complete?total:null,complete};
+   return {label,summary:narrative(rows,i,complete),outlook:outlook(rows,i,complete),coverage:`${stamp(first)} – ${stamp(end)} · Irish time${partial?' · partial coverage':''}`,text:`Temperature: ${range(temps,'°C')}\nWind (sustained): ${range(winds,'km/h')}\n${rain}`,hours:rows.map(r=>r.ms),rainHours:rains.length,rainTotalMm:complete?total:null,complete};
   });
   let restOfNight=null;
-  if(overnight.length){const first=overnight[0].ms,end=overnight.at(-1).ms+HOUR,complete=overnight.every((r,i)=>r.rain!==null&&(!i||r.ms===overnight[i-1].ms+HOUR));restOfNight={label:'Rest of tonight',summary:narrative(overnight,3,complete),coverage:`${stamp(first)} – ${stamp(end)} · Irish time`};}
+  if(overnight.length){const first=overnight[0].ms,end=overnight.at(-1).ms+HOUR,complete=first===start&&key(parts(end))===todayKey&&Number(parts(end).hour)===6&&overnight.every((r,i)=>r.rain!==null&&(!i||r.ms===overnight[i-1].ms+HOUR));restOfNight={label:'Rest of tonight',summary:narrative(overnight,3,complete),outlook:outlook(overnight,3,complete),coverage:`${stamp(first)} – ${stamp(end)} · Irish time`};}
   return {periods,fetched,restOfNight};
  }
  function compare(primary,secondary,now=Date.now()){
@@ -95,6 +136,8 @@
    // Prefer the official forecast; use a clearly attributed backup for a more complete period only.
    const useBackup=primary?.fallback!==true&&alternative?.rainHours>0&&!period.complete&&(alternative.complete||alternative.rainHours>(period.rainHours||0));
    if(summary)summary.textContent=useBackup?alternative.summary:period.summary;
+   const description=$('forecast'+name+'Outlook');
+   if(description)description.textContent=useBackup?alternative.outlook:period.outlook;
    if($('forecast'+name+'Coverage'))$('forecast'+name+'Coverage').textContent=(useBackup?alternative.coverage+' · Open-Meteo backup':period.coverage);
    if($('forecast'+name))$('forecast'+name).textContent=useBackup?alternative.text:period.text;
    node.hidden=true;node.textContent='';node.dataset.level='neutral';
@@ -111,6 +154,7 @@
    if($('forecast'+name+'Comparison'))$('forecast'+name+'Comparison').hidden=true;
    if($('forecast'+name))$('forecast'+name).textContent='Local hourly forecast temporarily unavailable.';
    if($('forecast'+name+'Summary'))$('forecast'+name+'Summary').textContent='';
+   if($('forecast'+name+'Outlook'))$('forecast'+name+'Outlook').textContent='';
    if($('forecast'+name+'Coverage'))$('forecast'+name+'Coverage').textContent='No verified hourly coverage';
   }
   if($('forecastFreshness'))$('forecastFreshness').textContent='Hourly forecast unavailable from both providers. Try refreshing shortly.';
@@ -133,6 +177,7 @@
    $('forecast'+name+'Coverage').textContent=result.periods[i].coverage;
    $('forecast'+name).textContent=result.periods[i].text;
    $('forecast'+name+'Summary').textContent=result.periods[i].summary;
+   if($('forecast'+name+'Outlook'))$('forecast'+name+'Outlook').textContent=result.periods[i].outlook;
   });
   renderComparison(feed,null,now);
   let rest=$('forecastRestOfNight');
@@ -142,7 +187,7 @@
   if(result.restOfNight){
    if(!rest){rest=document.createElement('article');rest.id='forecastRestOfNight';rest.className='forecast-card';$('forecastTodayLabel')?.closest('article,.forecast-card')?.before(rest);}
    rest.replaceChildren();rest.hidden=false;
-   for(const [tag,value] of [['h3',result.restOfNight.label],['p',result.restOfNight.summary],['small',result.restOfNight.coverage]]){const node=document.createElement(tag);node.textContent=value;rest.append(node);}
+   for(const [tag,value,style] of [['h3',result.restOfNight.label],['small',result.restOfNight.coverage,'forecast-coverage'],['p',result.restOfNight.outlook,'forecast-outlook'],['p',result.restOfNight.summary,'forecast-description']]){const node=document.createElement(tag);if(style)node.className=style;node.textContent=value;rest.append(node);}
   }else if(rest){rest.hidden=true;rest.replaceChildren();}
   $('forecastFreshness').textContent=`${backup?'Backup':'Local'} hourly forecast retrieved ${stamp(result.fetched)} Irish time`;
  }

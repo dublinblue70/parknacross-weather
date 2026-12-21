@@ -21,7 +21,7 @@ for(const width of [390,1280])test(`Ardamine forecast replaces broad text at ${w
  await page.setViewportSize({width,height:900});await page.goto('/index.html#forecast');
  const toggle=page.locator('#forecast>.mobile-detail-toggle');if(await toggle.count()&&await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
  await expect(page.locator('#forecastToday')).toContainText('Temperature: 10 °C');await expect(page.locator('#forecastToday')).toContainText('Wind (sustained): 30 km/h');
- await expect(page.locator('#forecastTodaySummary')).toContainText('Dry · 10 °C · Wind 30 km/h');await expect(page.locator('#forecastTonightSummary')).toContainText('Rain');await expect(page.locator('#forecastTomorrowSummary')).not.toBeEmpty();
+ await expect(page.locator('#forecastTodaySummary')).toContainText('Dry · 10 °C · Wind 30 km/h');await expect(page.locator('#forecastTodayOutlook')).toBeVisible();await expect(page.locator('#forecastTodayOutlook')).toContainText('dry conditions, cool temperatures and breezy spells');await expect(page.locator('#forecastTonightSummary')).toContainText(/rain/i);await expect(page.locator('#forecastTonightOutlook')).toBeVisible();await expect(page.locator('#forecastTomorrowSummary')).not.toBeEmpty();
  await expect(page.locator('#forecastTomorrowLabel')).toHaveText('Tomorrow');await expect(page.locator('#forecastTomorrowCoverage')).toContainText('22 Oct');await expect(page.locator('#forecastTomorrowCoverage')).toContainText('partial coverage');
  await expect(page.locator('#forecast')).not.toContainText('NATIONAL TEXT');await expect(page.locator('#forecast h2')).toHaveText('Ardamine forecast · Co. Wexford');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -39,6 +39,6 @@ test('uses and labels the fallback when primary fails or is stale, never substit
 test('fails clearly when both forecast sources fail',async({page})=>{
  fail=true;backupFail=true;await page.goto('/index.html');
  await expect(page.locator('#forecastFreshness')).toContainText('both providers');
- await expect(page.locator('#forecastTodaySummary')).toBeEmpty();
+ await expect(page.locator('#forecastTodaySummary')).toBeEmpty();await expect(page.locator('#forecastTodayOutlook')).toBeEmpty();
  await expect(page.locator('#forecast')).not.toContainText('NATIONAL TEXT');
 });
