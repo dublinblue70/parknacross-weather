@@ -32,6 +32,11 @@ const set = (id, value) => {
   const element = $(id);
   if (element) element.textContent = cleanDisplayText(value);
 };
+function setWeatherStory(story) {
+  set("weatherStory", story);
+  const element = $("weatherStory");
+  if (element) element.hidden = !story;
+}
 const usable = value =>
   value !== null &&
   value !== undefined &&
@@ -411,7 +416,7 @@ function updateRelativeObservation() {
     if (!currentResponseAvailable || rainState.reason === "stale_observation" || rainState.reason === "missing_timestamp") {
       const condition = conditionInfo(latestCurrent, false);
       set("conditionsTag", condition.tag);
-      set("weatherStory", condition.story);
+      setWeatherStory(condition.story);
       document.body.classList.remove("weather-rain", "weather-bright", "weather-windy");
       document.body.classList.add("weather-neutral");
       latestRainDetected = false;
@@ -592,7 +597,7 @@ function conditionInfo(current, isNight) {
     };
   }
   // Fresh secondary sensor evidence takes priority over older bucket tips.
-  // Keep the independent sensor and the uncertainty explicit to visitors.
+  // Keep uncertain rain distinct from confirmed measurements.
   if (rainState.status === "sensor_disagreement") {
     return { tag: "Rain indicated now", icon: "🌧️",
       story: `Rain uncertain: the secondary sensor indicates rain, but the dedicated gauge reports none. Current intensity is unconfirmed.`, 
@@ -601,9 +606,7 @@ function conditionInfo(current, isNight) {
   if (rainState.status === "possible") {
     const convincing = rainState.piezoStrongSignal || rainState.piezoIncreaseRecent;
     return { tag: "Possible rain", icon: convincing ? "🌧️" : "🌦️",
-      story: convincing
-        ? "Possible rain indicated by the secondary sensor. The dedicated rain gauge has not confirmed it."
-        : "Possible rain indication from the secondary sensor; wind or vibration can cause false detections. The dedicated rain gauge has not confirmed rain.",
+      story: "",
       className: convincing ? "weather-rain" : "weather-neutral", rainState };
   }
   if (rainState.status === "new_tip") {
@@ -1552,7 +1555,7 @@ function updateDashboard(current) {
   set("heroRain", `${n(rainToday)} mm`);
   set("heroPressure", `${n(current.pressure_hpa)} hPa`);
   set("heroTrend", pressure.trend === "--" ? "--" : `${pressure.trend} pressure`);
-  set("weatherStory", condition.story);
+  setWeatherStory(condition.story);
   set("conditionsTag", condition.tag);
   /*
    * The visual weather icon is supplied by CSS via .weather-orb::before.
@@ -1638,7 +1641,7 @@ function updateDashboard(current) {
     : usable(liveRainRate) && Number(liveRainRate) > 0
       ? intensityTools?.classify(liveRainRate)?.label || "Rain measured"
       : condition.rainState?.status === "sensor_disagreement" ? "Rain indication · sensors disagree"
-      : condition.rainState?.status === "possible" ? "Possible rain · secondary sensor"
+      : condition.rainState?.status === "possible" ? "Possible rain"
       : condition.rainState?.status === "new_tip" ? "Rain-gauge tip in last 2 min"
       : condition.rainState?.status === "recent" ? "Rain recorded recently"
       : usable(liveRainRate) ? "No current rain measured" : "Rain status unavailable";

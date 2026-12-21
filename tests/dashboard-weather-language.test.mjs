@@ -41,6 +41,10 @@ assert.match(story(), /^Rain detected at Parknacross/);
 
 rainState = { status: "possible", rainAvailable: true, rainRate: 0, piezoStrongSignal: false, piezoIncreaseRecent: false };
 assert.equal(condition({}).tag, "Possible rain");
+assert.equal(story(), "", "The Possible rain label is sufficient without sensor detail");
+rainState = { ...rainState, piezoStrongSignal: true };
+assert.equal(condition({}).tag, "Possible rain");
+assert.equal(story(), "", "Strong but unconfirmed rain should also show only the label");
 
 rainState = { status: "sensor_disagreement", rainAvailable: true, rainRate: 0 };
 assert.match(story(), /^Rain uncertain:/);
