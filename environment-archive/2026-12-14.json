@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "sampled_at": "2026-12-30T19:14:20.172352+00:00",
+  "station_day": "2026-12-13",
+  "daily_rain_mm": 0.0,
+  "daily_sample_count": 288,
+  "daily_coverage_note": "Sample count verifies observations exist, not continuous civil-day coverage.",
+  "daily_status": "observed",
+  "daily_source": "https://parknacross-weather.dave-s-carter.workers.dev",
+  "antecedent_7_completed_days_mm": 5.7,
+  "antecedent_days_with_data": 7,
+  "rain_events_status": "unavailable",
+  "rain_events": [],
+  "event_filter": "total >= 10 mm or peak rate >= 10 mm/h; research only; overlapping 2-day windows; not exhaustive",
+  "cahore": {
+    "status": "unavailable"
+  },
+  "boleany": {
+    "status": "unavailable",
+    "source": "OPW Boleany 11001"
+  },
+  "warnings": {
+    "status": "unavailable"
+  },
+  "limitations": "Recovered from station daily archive after the original snapshot was missed. No contemporaneous gauge, warning or event observation was recovered.",
+  "archive_day": "2026-12-14",
+  "record_kind": "recovered_rainfall_only",
+  "rainfall_recovered_at": "2026-12-30T19:14:20.172352+00:00"
+}

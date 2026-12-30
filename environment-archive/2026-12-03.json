@@ -31,5 +31,8 @@
     "scope": "Worker warning feed labelled Wexford; geographic applicability not independently verified"
   },
   "limitations": "Once-daily snapshot. Gauge values have different timestamps and datums; not event peaks. Rainfall totals are provisional and gaps may exist. No verified flooding inferred.",
-  "rainfall_recovered_at": "2026-12-04T15:58:39.738488+00:00"
+  "rainfall_recovered_at": "2026-12-04T15:58:39.738488+00:00",
+  "daily_sample_count": 288,
+  "daily_coverage_note": "Sample count verifies observations exist, not continuous civil-day coverage.",
+  "rainfall_coverage_checked_at": "2026-12-30T19:14:20.172352+00:00"
 }
