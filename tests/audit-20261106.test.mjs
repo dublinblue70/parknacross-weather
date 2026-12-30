@@ -13,7 +13,10 @@ assert.match(app,/A normal gateway packet without soil fields is not evidence/);
 assert.match(status,/A recent successful soil sensor receipt remains valid/);
 assert.match(index,/Jump to weather information/);
 assert.match(index,/href="#soilPanel"/);
-assert.match(downloads,/five-minute readings \(estimate; use Preview/);
+// Verify the export-preview safety check rather than obsolete presentation copy.
+assert.match(downloads,/if\(large\|\|chosen\)\{const previewUrl=new URL\(target\)/);
+assert.match(downloads,/export-preview/);
+assert.match(downloads,/if\(!Number\(info\.count\)\)throw Error\("No saved readings in this period"\)/);
 for(const path of ["app.js","status.js","downloads.js","service-worker.js"]){
   assert.doesNotThrow(()=>new vm.Script(read(path),{filename:path}),path+" must parse");
 }

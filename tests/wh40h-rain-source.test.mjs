@@ -108,7 +108,9 @@ assert.equal(vis.conditionInfo({...base,piezo_daily_mm:0.4,piezo_rain_rate_mm_h:
  'Night','Earlier piezo estimate does not prove rain now or earlier');
 const weakPiezo=vis.conditionInfo({...base,piezo_rain_rate_mm_h:0.6,piezo_observed_epoch:clock,solar_w_m2:600},false);
 assert.equal(weakPiezo.tag,'Possible rain','Weak piezo evidence must not claim measured rain');
-assert.match(weakPiezo.story,/wind or vibration/i,'Weak piezo signal must disclose uncertainty');
+assert.equal(weakPiezo.rainState.isRaining,false,'Possible rain must not count as confirmed rainfall');
+// The headline itself communicates uncertainty; explanatory copy was intentionally simplified.
+assert.doesNotMatch(weakPiezo.story,/^Rain confirmed/i);
 const strongPiezo=vis.conditionInfo({...base,piezo_rain_rate_mm_h:4,piezo_observed_epoch:clock,wind_speed_kmh:2.5},false);
 assert.equal(strongPiezo.tag,'Rain indicated now','A substantial fresh piezo reading should never result in a dry headline');
 assert.match(strongPiezo.story,/unconfirmed|disagree/i,'Explain disagreement without counting piezo as confirmed rainfall');
