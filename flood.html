@@ -166,7 +166,7 @@ html:has(body.gis-map-expanded),body.gis-map-expanded{overflow:hidden}
 .gis-map-stage.is-fullscreen .gis-share-option{font-size:.76rem}
 #gisCompactRamp{height:7px;border-radius:4px}
 .gis-scale-labels{display:flex;justify-content:space-between;gap:6px;max-width:320px;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}
-#gisCompactScale{max-width:none}
+#gisCompactScale{max-width:none}.gis-compact-layer-legends img{display:block;max-width:100%;max-height:180px;object-fit:contain;background:#fff}.gis-compact-layer-legends p{margin:4px 0}
 .gis-share-option{display:flex;align-items:center;gap:8px;font-size:.82rem;margin:6px 0}
 .gis-share-option input{margin:0!important}
 .gis-map-stage .leaflet-control-scale-line{color:#152736;background:#f4f8fa;font-weight:600}
@@ -185,7 +185,7 @@ html:has(body.gis-map-expanded),body.gis-map-expanded{overflow:hidden}
  .gis-map-toolbar select{min-height:40px}
  .gis-map-stage.is-fullscreen{padding:8px}
  .gis-map-stage.is-fullscreen .gis-map-info{max-height:28vh}
- .gis-map-stage.is-fullscreen .gis-main-controls label:last-child{display:none}
+ .gis-map-stage.is-fullscreen .gis-main-controls label:last-child{grid-column:1/-1}.gis-map-stage.is-fullscreen .gis-main-controls label:last-child select{min-height:36px}
 }
 </style>
 </head>
@@ -216,7 +216,7 @@ html:has(body.gis-map-expanded),body.gis-map-expanded{overflow:hidden}
     <button class="button gis-map-action" id="gisShare" type="button">Copy map link</button>
   </div>
   <div id="floodMap" aria-label="Interactive location map of the North Wexford coast"></div>
-  <details class="gis-map-info" id="gisMapInfo"><summary>Map legend &amp; selected point</summary><div id="gisCompactLegend"><div id="gisCompactRamp" aria-hidden="true"></div><div id="gisCompactScale" class="gis-scale-labels" aria-hidden="true"></div><p id="gisCompactLegendText" role="status">Terrain loading…</p><p id="gisCompactReference" hidden></p></div><p id="gisCompactPoint" role="status">Select a point on the map.</p><button class="button" type="button" id="gisInspectCentre">Inspect map centre</button></details>
+  <details class="gis-map-info" id="gisMapInfo"><summary>Map legend &amp; selected point</summary><div id="gisCompactLegend"><div id="gisCompactRamp" aria-hidden="true"></div><div id="gisCompactScale" class="gis-scale-labels" aria-hidden="true"></div><p id="gisCompactLegendText" role="status">Terrain loading…</p><p id="gisCompactReference" hidden></p><p id="gisCompactLayerStatus" role="status"></p><div id="gisCompactLayerLegends" class="gis-compact-layer-legends"></div></div><p id="gisCompactPoint" role="status">Select a point on the map.</p><button class="button" type="button" id="gisInspectCentre">Inspect map centre</button></details>
   <p id="gisMapFeedback" class="flood-note gis-map-feedback" role="status" hidden></p>
   <label class="gis-share-option"><input id="gisIncludePoint" type="checkbox"> Include selected point in map link</label><label id="gisShareFallback" hidden>Map link <input id="gisShareUrl" type="text" readonly aria-label="Shareable map link"></label>
 </div>
@@ -232,7 +232,7 @@ html:has(body.gis-map-expanded),body.gis-map-expanded{overflow:hidden}
 <p class="flood-note">Teagasc drainage input to GSI groundwater recharge mapping (1:40,000); green = Dry, blue = Wet, grey = Made/unknown. Indicative drainage classes, not current moisture.</p>
 <label><input id="envPermeability" type="checkbox"> Subsoil permeability</label><small id="envPermeabilityStatus" role="status">Off</small>
 <p class="flood-note">GSI (1:40,000); green = high, yellow = moderate, blue = low, grey = unknown/other. These categories are not infiltration measurements.</p>
-<label><input id="envLand" type="checkbox"> CORINE land cover (2018 revised)</label><small id="envLandStatus" role="status">Off</small>
+<label><input id="envLand" type="checkbox"> CORINE land cover</label><label>Land-cover edition <select id="envLandYear"><option value="2024" selected>2024 (new official release)</option><option value="2018">2018 revised</option></select></label><small id="envLandStatus" role="status">Off</small>
 <img id="envLandLegend" alt="EPA CORINE land-cover legend" loading="lazy" hidden>
 <p class="flood-note">EPA / EEA / Copernicus · 25-hectare minimum mapping unit; not building-level land cover. Switch off the terrain overlay to see reference layers clearly.</p>
 </div><div class="back-links"><a href="https://data.gov.ie/dataset/irish-soil-information-system-national-soils-map" target="_blank" rel="noopener noreferrer">Teagasc soil metadata ↗</a><a href="https://data.gov.ie/dataset/gsi-groundwater-recharge" target="_blank" rel="noopener noreferrer">GSI drainage source ↗</a><a href="https://data.gov.ie/dataset/groundwater-subsoil-permeability-140000-ireland-roi-itm" target="_blank" rel="noopener noreferrer">Permeability metadata ↗</a><a href="https://data.gov.ie/dataset/corine-landcover-2018-revised" target="_blank" rel="noopener noreferrer">Land-cover metadata ↗</a></div>
@@ -255,7 +255,7 @@ html:has(body.gis-map-expanded),body.gis-map-expanded{overflow:hidden}
 <article><span>30-calendar-day rainfall</span><strong id="flood30">Not loaded</strong><small id="flood30Note">Includes today</small></article>
 </div></details>
 <div class="gis-inline-actions"><button class="button" type="button" id="gisRiverQuick">Load Boleany river readings</button><button class="button" type="button" id="gisTrendsQuick">View recent environmental trends</button></div><details class="flood-cahore-trend"><summary>24-hour Cahore Pier water-level trend</summary><div id="cahoreWaterChart" class="cahore-water-chart">Checking observations…</div></details>
-<details class="flood-disclosure" id="gisTrendDetails"><summary>Rainfall and water-level trends</summary><p class="flood-note">Daily rainfall and scheduled water-level snapshots. Gaps remain blank; gauge readings have separate datums and observation times.</p><div class="gis-trend-controls"><label>Period <select id="envDailyRange"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select></label><button class="button" id="envDailyLoad" type="button">Load trends</button></div><div class="back-links"><button class="button" id="envDailyExport" type="button" disabled>Export JSON</button><a href="https://github.com/dublinblue70/parknacross-weather/tree/main/environment-archive" target="_blank" rel="noopener noreferrer">Full public archive ↗</a></div><p id="envDailyStatus" class="flood-note" role="status">Not loaded.</p><div id="envDailyCharts" class="gis-trend-charts"></div><details><summary>View archive values as a table</summary><div id="envDailyRows"></div></details></details>
+<details class="flood-disclosure" id="gisTrendDetails"><summary>Rainfall and water-level trends</summary><p class="flood-note">Daily rainfall and scheduled water-level snapshots. Antecedent rainfall covers the seven days before the stated rainfall day. Gaps remain blank; gauge readings have separate datums and observation times.</p><div class="gis-trend-controls"><label>Period <select id="envDailyRange"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select></label><button class="button" id="envDailyLoad" type="button">Load trends</button></div><div class="back-links"><button class="button" id="envDailyExport" type="button" disabled>Export JSON</button><a href="https://github.com/dublinblue70/parknacross-weather/tree/main/environment-archive" target="_blank" rel="noopener noreferrer">Full public archive ↗</a></div><p id="envDailyStatus" class="flood-note" role="status">Not loaded.</p><div id="envDailyCharts" class="gis-trend-charts"></div><details><summary>View archive values as a table</summary><div id="envDailyRows"></div></details></details>
 <article class="info-card" style="margin-top:12px"><h3>Met Éireann warnings · Wexford</h3><p id="floodWarningStatus" role="status">Checking official warning feed…</p><div id="floodWarningList"></div><a href="https://www.met.ie/warnings" target="_blank" rel="noopener noreferrer">Check official warnings ↗</a></article>
 <p class="flood-note">These are local observations, not flood predictions. Cahore heights are measured above its own gauge zero; they are not flood thresholds. <a href="rain.html">Rain Centre</a> · <a href="coast.html">Sea &amp; swim (tides and marine conditions)</a></p>
 <div class="back-links"><a href="https://waterlevel.ie/" target="_blank" rel="noopener noreferrer">OPW water levels ↗</a></div>
@@ -328,23 +328,23 @@ html:has(body.gis-map-expanded),body.gis-map-expanded{overflow:hidden}
 <script src="navigation.js?v=20261230-explorer-audit"></script>
 <script src="offline.js?v=20261010-v38-4-190"></script>
 <script src="pwa-update.js?v=20261008-v38-4-170"></script>
-<script src="https://cdn.jsdelivr.net/npm/proj4@2.15.0/dist/proj4.js"></script>
+<script src="vendor/proj4-2.15.0.js" integrity="sha256-XHPycZsMM8jY5wn8PXEFazliPV+RgvsGp7jlFzz9hlE="></script>
 <script src="flood-terrain-core.js?v=20261201-catchment"></script>
-<script src="flood-terrain-tools.js?v=20261230-audit2"></script>
+<script src="flood-terrain-tools.js?v=20261230-review2"></script>
 <script src="flood-field-events.js?v=20261230-audit"></script>
-<script src="flood-public-archive.js?v=20261230-audit"></script>
-<script src="flood-gis-quality.js?v=20261201-gis-extension"></script>
-<script src="flood-environment.js?v=20261230-audit"></script>
-<script src="flood-rain-research.js?v=20261201-gis-integrated"></script>
-<script src="flood-explorer.js?v=20261230-audit2"></script>
-<script src="flood-context.js?v=20261230-audit"></script>
+<script src="flood-public-archive.js?v=20261230-review2"></script>
+<script src="flood-gis-quality.js?v=20261230-review2"></script>
+<script src="flood-environment.js?v=20261230-review2"></script>
+<script src="flood-rain-research.js?v=20261230-review2"></script>
+<script src="flood-explorer.js?v=20261230-review2"></script>
+<script src="flood-context.js?v=20261230-review2"></script>
 <script>
 (() => {
 "use strict";
 const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=value;};
 const numeric=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v))&&Number(v)>=0;
 const day=t=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Dublin",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(t).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`;};
-const stamp=c=>c.received_at?Date.parse(c.received_at):numeric(c.epoch)?Number(c.epoch)*1000:NaN;
+const stamp=c=>numeric(c.epoch)&&Number(c.epoch)>0?Number(c.epoch)*1000:NaN;
 const localTime=t=>new Date(t).toLocaleString("en-IE",{timeZone:"Europe/Dublin",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
 async function get(path){
  const api=window.PARKNACROSS_CONFIG?.apiBase;if(!api)throw Error("API unavailable");
@@ -360,7 +360,7 @@ async function load(){
  const c=lastCurrent||{};const t=stamp(c),age=Date.now()-t;
  const recent=Number.isFinite(t)&&age>=-90000&&age<=3600000, fresh=recent&&age<=180000&&current.status==="fulfilled";
  set("floodRate",recent&&numeric(c.rain_rate_mm_h)?Number(c.rain_rate_mm_h).toFixed(1)+" mm/h"+(fresh?"":" (delayed)"):"Unavailable");
- set("floodRateNote",recent&&numeric(c.rain_rate_mm_h)?(fresh?"Gauge reading · ":"Last gauge reading · ")+localTime(t):"Recent observation unavailable");
+ set("floodRateNote",recent&&numeric(c.rain_rate_mm_h)?(fresh?"Station observation · ":"Last station observation · ")+localTime(t):"Recent observation time unavailable");
  const sameDay=Number.isFinite(t)&&day(new Date(t))===day(new Date())&&age>=-90000;
  const correction=Number(window.PARKNACROSS_DATA_CORRECTIONS?.dailyRainMm?.[day(new Date())]||0);
  set("floodToday",sameDay&&numeric(c.rain_daily_mm)?Math.max(0,Number(c.rain_daily_mm)-correction).toFixed(1)+" mm":"Unavailable");
@@ -373,6 +373,7 @@ async function load(){
  const a=summary.status==="fulfilled"?summary.value:{};
  set("floodSeven",numeric(a.last_7_days_mm)?Number(a.last_7_days_mm).toFixed(1)+" mm":"Unavailable");
  set("floodSevenNote",numeric(a.last_7_days_mm)?a.last_7_days_complete===true?"7 calendar days · includes today":a.last_7_days_complete===false?"Partial archive · missing days":"Archive total · coverage unverified":"Archive unavailable");
+ if(numeric(a.last_7_days_mm)){const n=document.getElementById("floodSevenNote");n.textContent+=" · retrieved "+localTime(Date.now())+" (not observation time)";}
  }finally{loading=false;}
 }
 document.addEventListener("DOMContentLoaded",()=>{

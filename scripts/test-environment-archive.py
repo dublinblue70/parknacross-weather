@@ -12,3 +12,16 @@ assert merged['boleany']['observed_at']==new['boleany']['observed_at'] and merge
 assert merged['warnings']['recovered_at']==new['sampled_at']
 assert m.merge_missing(copy.deepcopy(old),{**new,'station_day':'2026-12-30'})==old
 print('PASS: archive recovery preserves original observations and timestamps')
+import tempfile, datetime as dt, json
+from zoneinfo import ZoneInfo
+with tempfile.TemporaryDirectory() as tmp:
+    m.OUT=Path(tmp)
+    (m.OUT/'2026-12-01.json').write_text(json.dumps({"station_day":"2026-11-30","sampled_at":"2026-12-01T12:00:00+00:00","daily_rain_mm":0,"antecedent_7_completed_days_mm":0}))
+    (m.OUT/'2026-12-03.json').write_text(json.dumps({"station_day":"2026-12-02","sampled_at":"2026-12-03T12:00:00+00:00","daily_rain_mm":3,"antecedent_7_completed_days_mm":0}))
+    now=dt.datetime(2026,12,4,12,tzinfo=ZoneInfo("UTC"))
+    m.recover_rain({"days":[{"day":"2026-12-01","rain_mm":4.3,"sample_count":288}]}, "fixture", now)
+    recovered=json.loads((m.OUT/'2026-12-02.json').read_text())
+    assert recovered["record_kind"]=="recovered_rainfall_only" and recovered["daily_rain_mm"]==4.3
+    assert recovered["archive_day"]=="2026-12-02" and recovered["sampled_at"]==now.isoformat()
+    assert recovered["cahore"]["status"]=="unavailable" and recovered["warnings"]["status"]=="unavailable"
+print("PASS: missing archive date recovery, without fabricated historical gauge or warning data")

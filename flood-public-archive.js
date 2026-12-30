@@ -62,19 +62,21 @@ function chart(title,data,unit,bars,color){
  card.append(svg,node("p",points.length+"/"+data.length+" days with observations · "+unit+(bars?" · civil-day rainfall":" · snapshot above own gauge zero")));
  return card;
 }
+function archiveDay(r){return isDay(r.archive_day)?r.archive_day:localDay(r.sampled_at);}
 function render(){
  const box=$("envDailyRows"),charts=$("envDailyCharts");box.replaceChildren();charts.replaceChildren();
  if(!records.length){box.textContent="No daily observations loaded for this period.";charts.textContent="Trend data unavailable.";return;}
  const rainfallDays=expectedDays.map(d=>shift(d,-1));
  charts.append(chart("Daily rainfall",series(records,rainfallDays,"rain"),"mm",true,"#75cbe9"),chart("Cahore Pier",series(records,expectedDays,"cahore"),"m",false,"#64ccbd"),chart("Boleany River",series(records,expectedDays,"boleany"),"m",false,"#d4b87b"));
  const wrap=node("div");wrap.className="env-table-wrap";const t=node("table"),head=node("thead"),tr=node("tr"),body=node("tbody");
- for(const v of ["Sample time","Rainfall day / total","7-day antecedent rain","Cahore level / observed","Boleany level / observed","Selected rain events","Warning feed"]){const th=node("th",v);th.scope="col";tr.append(th);}
+ for(const v of ["Archive date / retrieval","Rainfall day / total / samples","7 days before rainfall day","Cahore level / observed","Boleany level / observed","Selected rain events","Warning feed"]){const th=node("th",v);th.scope="col";tr.append(th);}
  head.append(tr);t.append(head,body);
+ const seenEvents=new Set();
  for(const d of records){
  const row=node("tr");
  const events=Array.isArray(d.rain_events)?d.rain_events.filter(x=>validNum(x.total_mm)&&validNum(x.peak_rate_mm_h)&&validNum(x.duration_minutes)):null;
- const details=events?events.map(e=>when(e.start_at)+": "+e.total_mm+" mm / "+e.peak_rate_mm_h+" mm/h / "+e.duration_minutes+" min"+(e.active?" (active)":"")).join("; "):"Unavailable";
- for(const v of [when(d.sampled_at),(d.station_day||"Unknown")+" · "+num(d.daily_status==="observed"?d.daily_rain_mm:null),num(d.antecedent_7_completed_days_mm)+(d.antecedent_days_with_data===7?"":" · coverage not complete"),gauge(d.cahore)+(d.cahore?.observed_at?" · "+when(d.cahore.observed_at):""),gauge(d.boleany)+(d.boleany?.observed_at?" · "+when(d.boleany.observed_at):""),d.rain_events_status==="available"?(details||"None meeting filter"):"Unavailable",d.warnings?.status==="feed_observed"?(d.warnings.items?.length||0)+" feed entries · "+(d.warnings.scope||"historical scope unverified"):"Unavailable"])row.append(node("td",v));
+ const details=events?events.map(e=>{const key=[e.start_at,e.end_at,e.total_mm,e.peak_rate_mm_h,e.duration_minutes].join("|");if(seenEvents.has(key))return "Same event also listed in a later snapshot";seenEvents.add(key);return when(e.start_at)+": "+e.total_mm+" mm / "+e.peak_rate_mm_h+" mm/h / "+e.duration_minutes+" min"+(e.active?" (active)":"");}).join("; "):"Unavailable";
+ for(const v of [archiveDay(d)+" · "+(d.record_kind==="recovered_rainfall_only"?"rainfall recovered ":"snapshot ")+when(d.sampled_at),(d.station_day||"Unknown")+" · "+num(d.daily_status==="observed"?d.daily_rain_mm:null)+(Number.isInteger(d.daily_sample_count)?" · "+d.daily_sample_count+" samples (continuity unverified)":" · sample count unknown"),num(d.antecedent_7_completed_days_mm)+(d.antecedent_days_with_data===7?"":" · coverage not complete"),gauge(d.cahore)+(d.cahore?.observed_at?" · "+when(d.cahore.observed_at):""),gauge(d.boleany)+(d.boleany?.observed_at?" · "+when(d.boleany.observed_at):""),d.rain_events_status==="available"?(details||"None meeting filter"):"Unavailable",d.warnings?.status==="feed_observed"?(d.warnings.items?.length||0)+" feed entries · "+(d.warnings.scope||"historical scope unverified")+(d.warnings.checked_at?" · checked "+when(d.warnings.checked_at):""):"Unavailable"])row.append(node("td",v));
  body.append(row);
  }
  wrap.append(t);box.append(wrap);
@@ -98,12 +100,12 @@ async function load(){
     recordCache.set(path,{data,at:Date.now()});return data;
    })));
  }
- records=result.filter(x=>x.status==="fulfilled").map(x=>x.value).sort((a,b)=>b.sampled_at.localeCompare(a.sampled_at));
+ records=result.filter(x=>x.status==="fulfilled").map(x=>x.value).sort((a,b)=>archiveDay(b).localeCompare(archiveDay(a)));
  loadedAt=Date.now();loadedRange=range;
  render();
  const today=localDay(Date.now()),age=Math.round((Date.parse(today+"T12:00:00Z")-Date.parse(last+"T12:00:00Z"))/86400000);
- const latest=records[0]?.sampled_at;
- $("envDailyStatus").textContent=records.length+"/"+range+" daily snapshots loaded · "+expectedDays[0]+" to "+last+(age>1?" · archive delayed "+age+" days":age===1?" · latest snapshot yesterday":" · latest snapshot today")+(latest?" · last loaded "+when(latest):"")+". Rainfall uses completed Irish calendar days; gauge charts use observation dates. Missing days stay blank.";
+ const latest=records.find(r=>r.record_kind!=="recovered_rainfall_only")?.sampled_at;const recovered=records.filter(r=>r.record_kind==="recovered_rainfall_only").length;
+ $("envDailyStatus").textContent=records.length+"/"+range+" archive dates loaded"+(recovered?" ("+recovered+" rainfall-only recoveries; no gauge/warning snapshot)":"")+" · "+expectedDays[0]+" to "+last+(age>1?" · archive delayed "+age+" days":age===1?" · latest snapshot yesterday":" · latest snapshot today")+(latest?" · last loaded "+when(latest):"")+". Rainfall uses completed Irish calendar days; gauge charts use observation dates. Missing days stay blank.";
  const totals=["rain","cahore","boleany"].map((key,i)=>series(records,key==="rain"?expectedDays.map(d=>shift(d,-1)):expectedDays,key).filter(x=>validNum(x.value)).length);
  $("envDailyStatus").textContent+=" Coverage: rainfall "+totals[0]+"/"+range+", Cahore "+totals[1]+"/"+range+", Boleany "+totals[2]+"/"+range+".";
  }catch(e){records=[];expectedDays=[];render();$("envDailyStatus").textContent="Public archive unavailable; existing station archive remains available.";}

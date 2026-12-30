@@ -107,7 +107,7 @@ async def main():
                     await page.route("**/environment-archive/**",archive_fixture)
                     await page.locator("#gisTrendsQuick").click()
                     await page.wait_for_function("() => document.querySelectorAll('#envDailyCharts svg').length === 3",timeout=15000)
-                    record["explorer_controls"]["archive_trends"] = "2/14 daily snapshots loaded" in await page.locator("#envDailyStatus").inner_text()
+                    record["explorer_controls"]["archive_trends"] = "2/14 archive dates loaded" in await page.locator("#envDailyStatus").inner_text()
                     await page.locator("#gisTrendDetails > summary").click()
                     await page.unroute("**/environment-archive/**",archive_fixture)
                     record["explorer_controls"]["responsive"] = not await page.evaluate("() => document.documentElement.scrollWidth > innerWidth + 2")
@@ -236,7 +236,17 @@ async def main():
                                 arg=status, timeout=24000)
                             await page.wait_for_timeout(1000)
                             detail = await page.locator("#"+status).inner_text()
-                            record["environment_checks"][control] = {"status": detail, "passed": "features intersecting" in detail or "Image received" in detail, "coverage_verified": False}
+                            if control == "envLand":
+                                record["corine_2024_status"] = detail
+                                # The newer official endpoint may be temporarily offline.
+                                # Verify the explicit older edition independently; never silently relabel it.
+                                await page.locator("#envLandYear").select_option("2018")
+                                await page.wait_for_function(
+                                    """() => {const t=document.querySelector('#envLandStatus').textContent;return t.includes('2018')&&!/^(Off|Loading|Requesting)/.test(t);}""",timeout=24000)
+                                await page.wait_for_timeout(1000)
+                                detail = await page.locator("#envLandStatus").inner_text()
+                                record["corine_2018_status"] = detail
+                            record["environment_checks"][control] = {"status": detail, "passed": "features intersecting" in detail or "image received" in detail.lower(), "coverage_verified": False}
                         except Exception as exc:
                             record["environment_checks"][control] = {"passed": False, "failure": str(exc)}
                         finally:

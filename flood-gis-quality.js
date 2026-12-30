@@ -30,7 +30,7 @@ window.addEventListener("parknacross:gis-retrieval",e=>{
  if(!["20","5","North","South","Soil","Perm"].includes(d.dataset))return;
  const id=["20","5","North","South"].includes(d.dataset)?"gisQuality"+d.dataset+"Retrieved":"gisQuality"+d.dataset;
  const el=$(id);if(!el)return;
- if(d.ok){el.dataset.verified="true";el.textContent=(["20","5","North","South"].includes(d.dataset)?"Four raster hashes and masks checked ":"Features received ")+now()+" · field validation pending";}
+ if(d.ok){el.dataset.verified="true";el.textContent=(["20","5","North","South"].includes(d.dataset)?((d.layers||4)+"/4 requested raster hashes and masks checked "):"Features received ")+now()+" · field validation pending";}
  else{el.textContent="Last attempt unsuccessful · "+now();}
 });
 document.addEventListener("DOMContentLoaded",()=>{$("gisQualityRefresh")?.addEventListener("click",refresh);});

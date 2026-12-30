@@ -188,11 +188,31 @@ function boleanyLatest(data,now=Date.now()){
  }
  return [...new Map(rows.map(x=>[x.t,x])).values()].sort((a,b)=>a.t-b.t);
 }
-let riverLastAttempt=0,riverLastRows=[],riverBusy=false,riverError="",riverArchived=null,riverSource="CSV";
+const gaugeCacheUrl="https://raw.githubusercontent.com/dublinblue70/parknacross-weather/environment-gauge-cache/public-gauge-cache/latest.json";
+function gaugeCacheRows(payload,station,now=Date.now()){
+ const g=payload?.stations?.[station],checked=Date.parse(payload?.checked_at||"");
+ if(payload?.version!==1||g?.station_id!==Number(station)||g?.sensor_id!=="0001"||!Array.isArray(g.readings)||!Number.isFinite(checked)||checked>now+120000||g.readings.length>1000)return null;
+ const rows=g.readings.filter(r=>typeof r.water_level_m==="number"&&Number.isFinite(r.water_level_m)&&r.water_level_m>=-10&&r.water_level_m<=30).map(r=>({t:Date.parse(r.observed_at),v:r.water_level_m})).filter(r=>Number.isFinite(r.t)&&r.t>=now-86400000&&r.t<=now+120000).sort((a,b)=>a.t-b.t);
+ return {rows:[...new Map(rows.map(x=>[x.t,x])).values()],checked,status:g.status};
+}
+async function cachedGauge(station){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),8000);
+ try{const res=await fetch(gaugeCacheUrl,{cache:"no-cache",signal:c.signal});if(!res.ok)return null;const t=await res.text();if(t.length>500000)return null;return gaugeCacheRows(JSON.parse(t),station);}catch{return null;}finally{clearTimeout(timer);}
+}
+let riverLastAttempt=0,riverLastRows=[],riverBusy=false,riverError="",riverArchived=null,riverSource="CSV",riverCacheLast=0,riverCacheBusy=false,riverRequested=false;
+async function loadCachedRiver(){
+ if(riverBusy||riverCacheBusy||Date.now()-riverCacheLast<300000)return;
+ riverCacheBusy=true;riverCacheLast=Date.now();
+ try{const cache=await cachedGauge("11001");
+  if(cache?.rows.length&&(!riverLastRows.length||cache.rows.at(-1).t>riverLastRows.at(-1).t)){
+   riverLastRows=cache.rows;riverSource="scheduled OPW cache · checked "+when(cache.checked)+(cache.status!=="observed"?" · upstream "+cache.status:"");riverArchived=null;renderRiver();
+  }else if(!riverLastRows.length&&!riverArchived)set("floodRiverNote","Server cache unavailable or not yet populated. Request OPW readings below.");
+ }finally{riverCacheBusy=false;}
+}
 function showRiver(rows,now=Date.now()){
  rows=rows.filter(x=>x.t>=now-86400000&&x.t<=now+120000);
  const last=rows.at(-1),fresh=last&&now-last.t<=90*60000&&last.t<=now+120000;
- set("floodRiverLevel",last?last.v.toFixed(2)+" m"+(fresh?"":" (stale)"):"Unavailable");
+ set("floodRiverLevel",last?last.v.toFixed(2)+" m"+(fresh?(riverSource.startsWith("scheduled")?" (cached)":""):" (stale)"):"Unavailable");
  set("floodRiverNote",last?(fresh?"Observed ":"Last available (stale) ")+when(last.t)+" Irish time · local staff gauge zero · "+riverSource:"No usable recent OPW observation");
  const prior=fresh?[...rows].reverse().find(x=>last.t-x.t>=30*60000&&last.t-x.t<=90*60000):null;
  set("floodRiverTrend",prior?last.v-prior.v>=.03?"Rising":last.v-prior.v<=-.03?"Falling":"Little change":"Trend unavailable");
@@ -233,18 +253,24 @@ function renderRiver(){
 }
 async function loadRiver(){
  if(riverBusy)return;
+ riverRequested=true;
  if(Date.now()-riverLastAttempt<900000){renderRiver();return;}
  riverBusy=true;riverLastAttempt=Date.now();riverError="";riverArchived=null;riverLastRows=riverLastRows.filter(x=>x.t>=Date.now()-86400000);
  const button=$("floodRiverRefresh");
  button.disabled=true;set("floodRiverNote","Checking OPW Boleany observations…");
  try{
+ const cache=await cachedGauge("11001");
+ if(cache?.rows.length&&(!riverLastRows.length||cache.rows.at(-1).t>riverLastRows.at(-1).t)){
+  riverLastRows=cache.rows;riverSource="scheduled OPW cache · checked "+when(cache.checked)+(cache.status!=="observed"?" · upstream "+cache.status:"");
+ }
+ if(riverLastRows.length&&Date.now()-riverLastRows.at(-1).t<=90*60000&&riverLastRows.length>=2)return;
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);
  try{
  const url="https://waterlevel.ie/data/day/11001_0001.csv?"+Math.floor(Date.now()/900000);
    const response=await fetch(url,{cache:"default",signal:controller.signal});
    if(!response.ok)throw Error("Feed unavailable");
    const csv=await response.text();if(csv.length>100000)throw Error("Unexpected data");
-   riverLastRows=boleanyRows(csv);riverSource="station CSV";
+   const direct=boleanyRows(csv);if(direct.length&&(!riverLastRows.length||direct.at(-1).t>=riverLastRows.at(-1).t)){riverLastRows=direct;riverSource="station CSV";}
  }catch{}finally{clearTimeout(timer);}
  if(!riverLastRows.length||Date.now()-riverLastRows.at(-1).t>90*60000){
   const c=new AbortController(),timer=setTimeout(()=>c.abort(),7000);
@@ -266,13 +292,13 @@ async function loadRiver(){
  }
  }finally{renderRiver();button.disabled=false;riverBusy=false;}
 }
-window.ParknacrossGISContext={warningScope,boleanyLatest,boleanyRows};
+window.ParknacrossGISContext={warningScope,boleanyLatest,boleanyRows,gaugeCacheRows};
 document.addEventListener("DOMContentLoaded",()=>{
- mapping();warnings();
+ mapping();warnings();loadCachedRiver();
  $("floodExtraRain")?.addEventListener("toggle",()=>{if($("floodExtraRain").open)archive();});
  archive();
  if($("floodRiverRefresh"))$("floodRiverRefresh").addEventListener("click",loadRiver);
- setInterval(()=>{if(!document.hidden){archive();warnings();if(riverLastAttempt&&!riverBusy){renderRiver();}}},5*60000);
- document.addEventListener("visibilitychange",()=>{if(!document.hidden){archive();warnings();}});
+ setInterval(()=>{if(!document.hidden){archive();warnings();if(riverLastRows.length||riverArchived)renderRiver();loadCachedRiver();if(riverRequested&&Date.now()-riverLastAttempt>=900000&&!riverBusy)loadRiver();}},5*60000);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden){archive();warnings();loadCachedRiver();}});
 });
 })();

@@ -1,0 +1,40 @@
+name: Environmental gauge cache
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/environment-gauge-cache.yml'
+      - 'scripts/cache-environment-gauges.py'
+permissions:
+  contents: write
+concurrency:
+  group: environmental-gauge-cache
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          ref: environment-gauge-cache
+          path: gauge-cache-checkout
+      - run: python scripts/test-environment-gauge-cache.py
+      - run: python scripts/cache-environment-gauges.py --out gauge-cache-checkout/public-gauge-cache
+      - name: Publish public station observations only
+        working-directory: gauge-cache-checkout
+        run: |
+          git add public-gauge-cache/
+          git diff --cached --quiet && exit 0
+          git config user.name "Parknacross environmental gauge cache"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh public OPW gauge cache"
+          git push origin HEAD:environment-gauge-cache

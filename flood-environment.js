@@ -5,7 +5,9 @@ const $=id=>document.getElementById(id),set=(id,s)=>{if($(id))$(id).textContent=
 const gsi="https://gsi.geodata.gov.ie/server/rest/services/Groundwater/";
 const recharge=gsi+"IE_GSI_Groundwater_Recharge_40K_IE26_ITM/FeatureServer/1/query";
 const permeability=gsi+"IE_GSI_Subsoil_Permeability_40K_IE26_ITM/FeatureServer/0/query";
-const epa="https://gis.epa.ie/geoserver/EPA/wms",clc="EPA:LAND_CLC18Rev";
+const epa="https://gis.epa.ie/geoserver/EPA/wms",clcLayers={2024:"EPA:LAND_CLC24",2018:"EPA:LAND_CLC18Rev"};
+const landYear=()=> $("envLandYear")?.value==="2018"?"2018":"2024";
+const landTitle=y=>y==="2018"?"CORINE 2018 revised":"CORINE 2024";
 // Keep ArcGIS requests bounded; follow the viewed area, including Gorey and Cahore.
 function extentFor(lat,lng){
  const cx=Math.round(lng*50)/50,cy=Math.round(lat*50)/50;
@@ -14,7 +16,7 @@ function extentFor(lat,lng){
 }
 const gsiAttr='Contains Irish Public Sector Data (Geological Survey Ireland) licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
 const soilAttr=gsiAttr+" · soil drainage input: Teagasc";
-const epaAttr='CORINE 2018 revised: EPA / EEA / Copernicus Land Monitoring Service · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
+const epaAttr=y=>landTitle(y)+': EPA / EEA / Copernicus Land Monitoring Service · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
 let map,marker,selected,busy=false;
 const cache=new Map();
 const normalize=v=>String(v??"").trim().toLowerCase();
@@ -44,6 +46,10 @@ function arcParams(geometry,geometryType,fields,featureGeometry){
  ...(featureGeometry?{maxAllowableOffset:"0.00005",geometryPrecision:"6",resultRecordCount:"2000"}:{resultRecordCount:"20"})};
 }
 function label(v){return typeof v==="string"&&v.trim()?v.trim().slice(0,120):"Not mapped";}
+const clcNames={111:"Continuous urban fabric",112:"Discontinuous urban fabric",121:"Industrial or commercial units",122:"Road and rail networks",123:"Port areas",124:"Airports",131:"Mineral extraction sites",132:"Dump sites",133:"Construction sites",141:"Green urban areas",142:"Sport and leisure facilities",211:"Non-irrigated arable land",212:"Permanently irrigated land",213:"Rice fields",221:"Vineyards",222:"Fruit trees and berry plantations",223:"Olive groves",231:"Pastures",241:"Annual crops with permanent crops",242:"Complex cultivation patterns",243:"Agriculture with significant natural vegetation",244:"Agro-forestry areas",311:"Broad-leaved forest",312:"Coniferous forest",313:"Mixed forest",321:"Natural grasslands",322:"Moors and heathland",323:"Sclerophyllous vegetation",324:"Transitional woodland and shrub",331:"Beaches, dunes and sands",332:"Bare rocks",333:"Sparsely vegetated areas",334:"Burnt areas",335:"Glaciers and perpetual snow",411:"Inland marshes",412:"Peat bogs",421:"Salt marshes",422:"Salines",423:"Intertidal flats",511:"Water courses",512:"Water bodies",521:"Coastal lagoons",522:"Estuaries",523:"Sea and ocean"};
+function classLabel(code,description){return [code,clcNames[code]||description].filter(Boolean).join(" · ")||"Feature returned; classification unavailable";}
+function explainSoil(v){return v.toLowerCase()==="made"?"Made — mapped artificial or modified ground; drainage not established":v;}
+
 const settings=[
  {id:"envSoil",status:"envSoilStatus",url:recharge,field:"SOIL_DRAIN",name:"Indicative soil drainage",color:drainageColor,attr:soilAttr},
  {id:"envPermeability",status:"envPermeabilityStatus",url:permeability,field:"SSPERMDESC",name:"Subsoil permeability",color:permeabilityColor,attr:gsiAttr}
@@ -89,16 +95,17 @@ async function pointArc(url,field,ll){
  const values=[...new Set(d.features.map(f=>label(f.properties?.[field])))];
  return values.length===1?values[0]:values.length?"Boundary / multiple classes: "+values.join("; "):"Not mapped";
 }
-async function pointCLC(ll){
+async function pointCLC(ll,year=landYear()){
+ const clc=clcLayers[year];
  const d=0.0005;
  const data=await json(epa,{service:"WMS",version:"1.1.1",request:"GetFeatureInfo",layers:clc,query_layers:clc,styles:"",srs:"EPSG:4326",
  bbox:[ll.lng-d,ll.lat-d,ll.lng+d,ll.lat+d].join(","),width:"101",height:"101",x:"50",y:"50",info_format:"application/json",feature_count:"5",format:"image/png"},250000);
  if(!data.features.length)return "Not mapped";
  const values=data.features.map(f=>{
  const p=f.properties||{},entries=Object.entries(p);
- const code=entries.find(([k,v])=>/^(code_?(18|2018)?|clc_?code|clc_?18|gridcode|code_?18rev)$/i.test(k)&&/^[1-5][1-4][1-4]$/.test(String(v)));
+ const code=entries.find(([k,v])=>/^(code_?(18|2018|24|2024)?|clc_?code|clc_?(18|24)|gridcode|code_?18rev)$/i.test(k)&&/^[1-5][1-4][1-4]$/.test(String(v)));
  const name=entries.find(([k,v])=>/^(label(_?3|_?18)?|class_?name|description|landcover|class_?3|name)$/i.test(k)&&typeof v==="string"&&v.trim());
- return [code?String(code[1]):"",name?String(name[1]).slice(0,100):""].filter(Boolean).join(" · ")||"Feature returned; classification unavailable";
+ return classLabel(code?String(code[1]):"",name?String(name[1]).slice(0,100):"");
  });
  return [...new Set(values)].join("; ");
 }
@@ -110,7 +117,7 @@ function comparison(terrain,soil,perm,land){
  vals.push(["Terrain fill depth",Number.isFinite(terrain.depression)?terrain.depression.toFixed(2)+" m":"No data"]);
  vals.push(["In-grid contributing area",Number.isFinite(terrain.accumulation)?Math.round(terrain.accumulation).toLocaleString("en-IE")+" m²":"No data"]);
  }else vals.push(["Terrain","No numerical terrain coverage"]);
- vals.push(["Indicative soil drainage",soil],["Subsoil permeability",perm],["CORINE 2018 revised",land]);
+ vals.push(["Indicative soil drainage (1:40,000; recharge baseline 1981–2010)",explainSoil(soil)],["Subsoil permeability (1:40,000; source edition not verified)",perm],["Land cover",land]);
  return vals;
 }
 async function compare(){
@@ -118,10 +125,10 @@ async function compare(){
  const ll=selected,button=$("envCompare");busy=true;button.disabled=true;
  set("envCompareResult","Checking official classifications…");
  try{
- const key=ll.lat.toFixed(6)+","+ll.lng.toFixed(6);
+ const chosenYear=landYear(),key=ll.lat.toFixed(6)+","+ll.lng.toFixed(6)+","+chosenYear;
  let values=cache.get(key);
  if(!values){
- const res=await Promise.allSettled([pointArc(recharge,"SOIL_DRAIN",ll),pointArc(permeability,"SSPERMDESC",ll),pointCLC(ll)]);
+ const res=await Promise.allSettled([pointArc(recharge,"SOIL_DRAIN",ll),pointArc(permeability,"SSPERMDESC",ll),(async()=>{try{const v=await pointCLC(ll,chosenYear);return landTitle(chosenYear)+": "+v;}catch(e){if(chosenYear==="2024"){try{return "2024 query unavailable · "+landTitle("2018")+": "+await pointCLC(ll,"2018");}catch{}}throw e;}})()]);
  values=res.map(x=>x.status==="fulfilled"?x.value:"Source unavailable");
  if(res.every(x=>x.status==="fulfilled")){if(cache.size>=20)cache.delete(cache.keys().next().value);cache.set(key,values);}
  }
@@ -143,19 +150,33 @@ function attach(m){
   const c=map.getCenter(),key=extentFor(c.lat,c.lng)?.join(",");
   for(const s of settings)if($(s.id).checked&&key!==s.key)toggleVector(s);
  },450);});
- const land=L.tileLayer.wms(epa,{layers:clc,format:"image/png",transparent:true,version:"1.1.1",opacity:.5,zIndex:5,attribution:epaAttr,maxZoom:17});
- let landError=false;
- land.on("loading",()=>{landError=false;set("envLandStatus","Loading official map…");});
- land.on("tileload",()=>{if(!landError)set("envLandStatus","Image received · classification coverage unverified");});
- land.on("tileerror",()=>{landError=true;set("envLandStatus","Some tiles unavailable; use official source.");});
- $("envLand").addEventListener("change",()=>{
- const img=$("envLandLegend");if($("envLand").checked){land.addTo(map);img.hidden=false;img.src=epa+"?"+new URLSearchParams({service:"WMS",version:"1.1.1",request:"GetLegendGraphic",format:"image/png",layer:clc});}
- else{map.removeLayer(land);img.hidden=true;img.removeAttribute("src");set("envLandStatus","Off");}
- });
+ let land=null,landError=false,landToken=0,landTimer;
+ function checkLandCentre(){
+  clearTimeout(landTimer);const token=++landToken,year=landYear();
+  if(!$("envLand").checked)return;
+  landTimer=setTimeout(async()=>{
+   try{const c=map.getCenter();if(!extentFor(c.lat,c.lng))return;const v=await pointCLC(c,year);
+    if(token===landToken&&$("envLand").checked&&!landError)set("envLandStatus",landTitle(year)+" · centre query: "+v+". Coverage elsewhere unverified.");
+   }catch{if(token===landToken&&$("envLand").checked&&!landError)set("envLandStatus",landTitle(year)+" · centre classification unavailable. Image receipt does not verify local coverage; try 2018 revised.");}
+  },650);
+ }
+ function updateLand(){
+  ++landToken;clearTimeout(landTimer);if(land)map.removeLayer(land);land=null;landError=false;
+  const img=$("envLandLegend"),year=landYear(),clc=clcLayers[year];
+  if(!$("envLand").checked){img.hidden=true;img.removeAttribute("src");set("envLandStatus","Off");return;}
+  land=L.tileLayer.wms(epa,{layers:clc,format:"image/png",transparent:true,version:"1.1.1",opacity:.5,zIndex:5,attribution:epaAttr(year),maxZoom:17});
+  land.on("loading",()=>{landError=false;set("envLandStatus","Loading "+landTitle(year)+"…");});
+  land.on("tileload",()=>{if(!landError)set("envLandStatus",landTitle(year)+" · image received · classification coverage unverified");});
+  land.on("tileerror",()=>{landError=true;set("envLandStatus",landTitle(year)+" · some tiles unavailable; try another edition or use official source.");});
+  land.addTo(map);img.hidden=false;img.src=epa+"?"+new URLSearchParams({service:"WMS",version:"1.1.1",request:"GetLegendGraphic",format:"image/png",layer:clc});checkLandCentre();
+ }
+ $("envLand").addEventListener("change",updateLand);
+ $("envLandYear").addEventListener("change",()=>{updateLand();if(selected)compare();});
+ map.on("moveend",checkLandCentre);
  $("envLandLegend").addEventListener("error",()=>{$("envLandLegend").hidden=true;});
  $("envUseCentre").addEventListener("click",()=>{selectPoint(map.getCenter());$("envCompare").disabled=false;});
  $("envCompare").addEventListener("click",compare);
  window.ParknacrossField?.attach(map);
 }
-window.ParknacrossEnvironment={attach,extentFor,inspect:ll=>{if(map)selectPoint(ll);}};
+window.ParknacrossEnvironment={attach,extentFor,classLabel,inspect:ll=>{if(map)selectPoint(ll);}};
 })();

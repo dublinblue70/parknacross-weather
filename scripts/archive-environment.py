@@ -43,9 +43,9 @@ def read(url, is_json=True):
         print(f"Source unavailable: {url}: {type(e).__name__}")
         return None
 
-def daily_payload():
+def daily_payload(days=10):
     for base in (API, ALT_API):
-        d=read(base+"/daily?days=10")
+        d=read(base+f"/daily?days={days}")
         if isinstance(d,dict) and isinstance(d.get("days"),list) and d["days"]:
             return d,base
     return None,None
@@ -115,12 +115,14 @@ def build_record(now, daily, rain, cahore, river, warnings, daily_source=None):
     today=now.astimezone(DUBLIN).date()
     yesterday=today-dt.timedelta(days=1)
     days={}
+    counts={}
     for x in (daily or {}).get("days",[]):
         if not isinstance(x,dict):continue
         try: day=dt.date.fromisoformat(x.get("day",""))
         except (ValueError,TypeError):continue
         v=number(x.get("rain_mm"))
-        if day<today and number(x.get("sample_count"),1,100000) is not None and v is not None:days[day]=v
+        if day<today and number(x.get("sample_count"),1,100000) is not None and v is not None:
+            days[day]=v;counts[day]=int(x["sample_count"])
     prior=[yesterday-dt.timedelta(days=i) for i in range(1,8)]
     antecedent=[days[d] for d in prior if d in days]
     events=[]
@@ -132,7 +134,7 @@ def build_record(now, daily, rain, cahore, river, warnings, daily_source=None):
         if total<10 and peak<10:continue
         events.append({"start_at":a.isoformat(),"end_at":b.isoformat(),"total_mm":total,"peak_rate_mm_h":peak,"duration_minutes":duration,"active":x.get("active") is True})
     return {"version":1,"sampled_at":now.isoformat(),"station_day":yesterday.isoformat(),
-            "daily_rain_mm":days.get(yesterday),"daily_status":"observed" if yesterday in days else "unavailable","daily_source":daily_source,"antecedent_7_completed_days_mm":sum(antecedent) if len(antecedent)==7 else None,
+            "daily_rain_mm":days.get(yesterday),"daily_sample_count":counts.get(yesterday),"daily_coverage_note":"Sample count verifies observations exist, not continuous civil-day coverage.","daily_status":"observed" if yesterday in days else "unavailable","daily_source":daily_source,"antecedent_7_completed_days_mm":sum(antecedent) if len(antecedent)==7 else None,
             "antecedent_days_with_data":len(antecedent),"rain_events_status":"available" if isinstance(rain,dict) and isinstance(rain.get("events"),list) else "unavailable",
             "rain_events":events[:20],"event_filter":"total >= 10 mm or peak rate >= 10 mm/h; research only; overlapping 2-day windows; not exhaustive",
             "cahore":gauge(cahore,now),"boleany":boleany(river,now),"warnings":warning(warnings,now),
@@ -144,7 +146,7 @@ def merge_missing(old,new):
     """
     if old.get("station_day")!=new.get("station_day"):return old
     if old.get("daily_status")!="observed" and new.get("daily_status")=="observed":
-        for key in ("daily_rain_mm","daily_status","daily_source"):old[key]=new[key]
+        for key in ("daily_rain_mm","daily_status","daily_source","daily_sample_count","daily_coverage_note"):old[key]=new.get(key)
         old["rainfall_recovered_at"]=new["sampled_at"]
     if old.get("antecedent_7_completed_days_mm") is None and new.get("antecedent_7_completed_days_mm") is not None:
         for key in ("antecedent_7_completed_days_mm","antecedent_days_with_data"):old[key]=new[key]
@@ -161,6 +163,46 @@ def merge_missing(old,new):
 def complete(record):
     return record.get("daily_status")=="observed" and record.get("antecedent_days_with_data")==7 and record.get("rain_events_status")=="available" and all((record.get(k) or {}).get("status")=="observed" for k in ("cahore","boleany")) and (record.get("warnings") or {}).get("status")=="feed_observed"
 
+def write_index():
+    index=sorted((p.name for p in OUT.glob("????-??-??.json")),reverse=True)
+    (OUT/"index.json").write_text(json.dumps({"version":1,"records":index},indent=2)+"\n",encoding="utf-8")
+
+def recover_rain(daily, source, now):
+    paths=sorted(OUT.glob("????-??-??.json"))
+    if not paths or daily is None:return
+    today=now.astimezone(DUBLIN).date()
+    first=max(dt.date.fromisoformat(paths[0].stem),today-dt.timedelta(days=45))
+    for day in (first+dt.timedelta(days=i) for i in range((today-first).days)):
+        path=OUT/(day.isoformat()+".json")
+        target=dt.datetime.combine(day,dt.time(12),DUBLIN).astimezone(UTC)
+        recovered=build_record(target,daily,None,None,None,None,source)
+        if path.exists():
+            old=json.loads(path.read_text())
+            if old.get("station_day")!=recovered["station_day"]:continue
+            changed=False
+            for key in ("daily_rain_mm","antecedent_7_completed_days_mm"):
+                if old.get(key) is None and recovered.get(key) is not None:
+                    old[key]=recovered[key];changed=True
+            if recovered.get("daily_sample_count") is not None and old.get("daily_sample_count") is None and old.get("daily_rain_mm")==recovered.get("daily_rain_mm"):
+                old["daily_sample_count"]=recovered["daily_sample_count"];old["daily_coverage_note"]=recovered["daily_coverage_note"];old["rainfall_coverage_checked_at"]=now.isoformat()
+                path.write_text(json.dumps(old,indent=2,allow_nan=False)+"\n")
+            if changed:
+                old["daily_status"]="observed" if old.get("daily_rain_mm") is not None else "unavailable"
+                old["antecedent_days_with_data"]=max(old.get("antecedent_days_with_data",0),recovered["antecedent_days_with_data"])
+                old["rainfall_recovered_at"]=now.isoformat()
+                old["daily_source"]=old.get("daily_source") or source
+                path.write_text(json.dumps(old,indent=2,allow_nan=False)+"\n")
+        elif recovered["daily_status"]=="observed":
+            # 'sampled_at' is the actual recovery time, not an invented historic measurement.
+            recovered["sampled_at"]=now.isoformat()
+            recovered["archive_day"]=day.isoformat()
+            recovered["record_kind"]="recovered_rainfall_only"
+            recovered["rainfall_recovered_at"]=now.isoformat()
+            recovered["limitations"]="Recovered from station daily archive after the original snapshot was missed. No contemporaneous gauge, warning or event observation was recovered."
+            path.write_text(json.dumps(recovered,indent=2,allow_nan=False)+"\n")
+            print("Recovered historical rainfall only:",day,"rainfall day",recovered["station_day"])
+    write_index()
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--repair-rain",action="store_true",help="Fill missing recent historical rainfall only; never replace original gauge observations.")
@@ -169,26 +211,11 @@ def main():
     date=now.astimezone(DUBLIN).date().isoformat()
     dest=OUT/(date+".json")
     if args.repair_rain:
-        daily,source=daily_payload()
+        daily,source=daily_payload(60)
         if daily is None:
             print("Historical daily feed unavailable; records unchanged.")
             return
-        for path in sorted(OUT.glob("????-??-??.json"),reverse=True)[:3]:
-            old=json.loads(path.read_text())
-            if old.get("daily_rain_mm") is not None and old.get("antecedent_7_completed_days_mm") is not None:continue
-            t=stamp(old.get("sampled_at"))
-            if not t:continue
-            recovered=build_record(t,daily,None,None,None,None,source)
-            changed=False
-            for key in ("daily_rain_mm","antecedent_7_completed_days_mm"):
-                if old.get(key) is None and recovered.get(key) is not None:
-                    old[key]=recovered[key];changed=True
-            if changed:
-                old["daily_status"]="observed" if old.get("daily_rain_mm") is not None else "unavailable"
-                old["antecedent_days_with_data"]=max(old.get("antecedent_days_with_data",0),recovered["antecedent_days_with_data"])
-                old["rainfall_recovered_at"]=now.isoformat()
-                old["daily_source"]=source
-                path.write_text(json.dumps(old,indent=2,allow_nan=False)+"\n")
+        recover_rain(daily,source,now)
         return
     old=json.loads(dest.read_text()) if dest.exists() else None
     if old and complete(old):
@@ -208,8 +235,7 @@ def main():
     if old:record=merge_missing(old,record)
     OUT.mkdir(exist_ok=True)
     dest.write_text(json.dumps(record,indent=2,allow_nan=False)+"\n",encoding="utf-8")
-    index=sorted((p.name for p in OUT.glob("????-??-??.json")),reverse=True)
-    (OUT/"index.json").write_text(json.dumps({"version":1,"records":index},indent=2)+"\n",encoding="utf-8")
+    write_index()
     print("Recorded public environmental snapshot",date,"complete:",complete(record))
 
 if __name__=="__main__":main()
