@@ -177,9 +177,24 @@ function setPoint(ll){
  const fmt=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):"Unavailable";
  set("terrainReadout",!v||!Number.isFinite(v.elevation)?"No numerical terrain result at this point. You can still check official reference classifications.":"Elevation "+fmt(v.elevation)+" m · slope "+fmt(v.slope)+"° · terrain fill depth "+fmt(v.depression,2)+" m · in-grid contributing area "+fmt(v.accumulation,0)+" m².");
 }
+let fullscreenDialog=null,fullscreenAnchor=null;
 function openFull(on){
- const stage=$("gisMapStage"),button=$("gisFullscreen");fullscreen=on;stage.classList.toggle("is-fullscreen",on);document.body.classList.toggle("gis-map-expanded",on);button.setAttribute("aria-expanded",String(on));button.textContent=on?"Exit full screen":"Full screen";
- if(on){stage.setAttribute("role","dialog");stage.setAttribute("aria-modal","true");stage.setAttribute("aria-label","Full screen environmental map");}else{stage.removeAttribute("role");stage.removeAttribute("aria-modal");stage.removeAttribute("aria-label");}
+ if(on===fullscreen)return;
+ const stage=$("gisMapStage"),button=$("gisFullscreen");fullscreen=on;
+ if(on){
+  fullscreenAnchor=document.createComment("map-stage");
+  stage.before(fullscreenAnchor);
+  fullscreenDialog=document.createElement("dialog");fullscreenDialog.className="gis-fullscreen-dialog";
+  fullscreenDialog.setAttribute("aria-label","Full screen environmental map");
+  fullscreenDialog.addEventListener("cancel",e=>{e.preventDefault();openFull(false);});
+  stage.after(fullscreenDialog);fullscreenDialog.append(stage);
+  stage.classList.add("is-fullscreen");document.body.classList.add("gis-map-expanded");
+  fullscreenDialog.showModal();
+ }else{
+  fullscreenDialog.close();fullscreenAnchor.replaceWith(stage);fullscreenDialog.remove();
+  fullscreenDialog=null;fullscreenAnchor=null;stage.classList.remove("is-fullscreen");document.body.classList.remove("gis-map-expanded");
+ }
+ button.setAttribute("aria-expanded",String(on));button.textContent=on?"Exit full screen":"Full screen";
  requestAnimationFrame(()=>{map.invalidateSize({pan:false});button.focus({preventScroll:true});});
 }
 async function copyView(){

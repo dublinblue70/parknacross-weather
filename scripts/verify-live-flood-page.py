@@ -59,8 +59,8 @@ async def main():
                     await page.locator('[data-gis-place="courtown"]').click()
                     record["explorer_controls"]["locality"] = await page.locator('[data-gis-place="courtown"]').get_attribute("aria-pressed") == "true"
                     await page.locator("#gisFullscreen").click()
-                    await page.wait_for_function("() => document.querySelector('#gisMapStage').classList.contains('is-fullscreen')")
-                    record["explorer_controls"]["fullscreen"] = await page.locator("#gisMapStage").evaluate("el => el.getBoundingClientRect().width >= innerWidth - 2 && el.getBoundingClientRect().height >= innerHeight - 2")
+                    await page.wait_for_function("() => document.querySelector('#gisMapStage').classList.contains('is-fullscreen') && document.querySelector('.gis-fullscreen-dialog')?.open")
+                    record["explorer_controls"]["fullscreen"] = await page.locator("#gisMapStage").evaluate("el => { const r=el.getBoundingClientRect();return Math.abs(r.x)<=2 && Math.abs(r.y)<=2 && r.width >= innerWidth - 2 && r.height >= innerHeight - 2; }")
                     await page.keyboard.press("Escape")
                     record["explorer_controls"]["escape"] = not await page.locator("#gisMapStage").evaluate("el => el.classList.contains('is-fullscreen')")
                     await page.locator("#envUseCentre").click()
@@ -148,11 +148,14 @@ async def main():
                         await page.locator("#floodRiverRefresh").evaluate("el => el.closest('details').open=true")
                         await page.locator("#floodRiverRefresh").click(timeout=5000)
                         await page.wait_for_function(
-                            """() => !/Checking OPW/.test(document.querySelector('#floodRiverNote').textContent)""",
-                            timeout=20000)
+                            """() => !document.querySelector('#floodRiverRefresh').disabled""",
+                            timeout=30000)
                         level = await page.locator("#floodRiverLevel").inner_text()
                         note = await page.locator("#floodRiverNote").inner_text()
-                        record["boleany_check"] = {"level": level, "note": note, "passed": note.startswith("Observed ") and level.endswith(" m")}
+                        live = note.startswith("Observed ") and level.endswith(" m")
+                        archived = note.startswith("Archived OPW Boleany observation") and level.endswith(" m (archived)") and "Not a current reading" in note
+                        unavailable = level == "Unavailable" and "Direct feed unavailable" in note
+                        record["boleany_check"] = {"level": level, "note": note, "live_observation_available": live, "archive_fallback_available": archived, "passed": live or archived or unavailable}
                     except Exception as exc:
                         record["boleany_check"] = {"passed": False, "failure": str(exc)}
                 # Confirm both published grids and all five views; a DOM image

@@ -167,7 +167,7 @@ function boleanyRows(csv,now=Date.now()){
  }
  return [...rows.values()].sort((a,b)=>a.t-b.t);
 }
-let riverLastAttempt=0,riverLastRows=[],riverBusy=false,riverError="";
+let riverLastAttempt=0,riverLastRows=[],riverBusy=false,riverError="",riverArchived=null;
 function showRiver(rows,now=Date.now()){
  rows=rows.filter(x=>x.t>=now-86400000&&x.t<=now+120000);
  const last=rows.at(-1),fresh=last&&now-last.t<=90*60000&&last.t<=now+120000;
@@ -187,10 +187,33 @@ function showRiver(rows,now=Date.now()){
  const path=document.createElementNS(svgNS,"path");path.setAttribute("d",d);path.setAttribute("fill","none");path.setAttribute("stroke","#74d4e5");path.setAttribute("stroke-width","2");svg.append(path);
  const label=document.createElementNS(svgNS,"text");label.setAttribute("x","55");label.setAttribute("y","143");label.setAttribute("fill","currentColor");label.setAttribute("font-size","12");label.textContent="Past 24 hours · gaps left blank";svg.append(label);chart.append(svg);
 }
+// The public daily archive contains OPW's own timestamped Boleany snapshot.
+// Use it only as a labelled historical observation when the direct feed fails.
+async function archivedRiver(){
+ const base="https://raw.githubusercontent.com/dublinblue70/parknacross-weather/main/environment-archive/";
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),10000);
+ async function json(path){const r=await fetch(base+path,{signal:c.signal,cache:"no-cache"});if(!r.ok)throw Error("Archive unavailable");return r.json();}
+ try{
+  const index=await json("index.json");
+  const names=(Array.isArray(index.records)?index.records:[]).filter(n=>typeof n==="string"&&/^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse().slice(0,7);
+  const items=await Promise.allSettled(names.map(json));
+  return items.filter(x=>x.status==="fulfilled").map(x=>x.value.boleany).filter(g=>g?.status==="observed"&&g.source==="OPW Boleany 11001"&&typeof g.water_level_m==="number"&&Number.isFinite(g.water_level_m)&&g.water_level_m>=-10&&g.water_level_m<=30&&Number.isFinite(Date.parse(g.observed_at))&&Date.parse(g.observed_at)<=Date.now()+120000).sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at))[0]||null;
+ }catch{return null;}finally{clearTimeout(timer);}
+}
+function renderRiver(){
+ showRiver(riverLastRows);
+ if(riverArchived){
+  const g=riverArchived,stamp=new Date(g.observed_at).toLocaleString("en-IE",{timeZone:"Europe/Dublin",day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  set("floodRiverLevel",g.water_level_m.toFixed(2)+" m (archived)");
+  set("floodRiverNote","Archived OPW Boleany observation · "+stamp+" Irish time · direct feed unavailable. Not a current reading.");
+  set("floodRiverTrend","Live trend unavailable");
+  set("floodRiverChart","24-hour live trend unavailable. The daily environment archive contains historical snapshots.");
+ }else if(riverError)set("floodRiverNote",riverError);
+}
 async function loadRiver(){
  if(riverBusy)return;
- if(Date.now()-riverLastAttempt<900000){showRiver(riverLastRows);if(riverError)set("floodRiverNote",riverError);return;}
- riverBusy=true;riverLastAttempt=Date.now();riverError="";
+ if(Date.now()-riverLastAttempt<900000){renderRiver();return;}
+ riverBusy=true;riverLastAttempt=Date.now();riverError="";riverArchived=null;
  const button=$("floodRiverRefresh"),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  button.disabled=true;set("floodRiverNote","Checking OPW Boleany observations…");
  try{
@@ -199,16 +222,16 @@ async function loadRiver(){
    if(!response.ok)throw Error("Feed unavailable");
    const csv=await response.text();if(csv.length>100000)throw Error("Unexpected data");
    riverLastRows=boleanyRows(csv);
-   showRiver(riverLastRows);
- }catch(e){riverLastRows=[];showRiver([]);riverError="Direct feed unavailable. Open the official OPW station page for readings.";set("floodRiverNote",riverError);}
- finally{clearTimeout(timer);button.disabled=false;riverBusy=false;}
+   if(!riverLastRows.length)throw Error("No usable recent observations");
+ }catch(e){riverLastRows=[];set("floodRiverNote","Direct feed unavailable; checking the public daily archive…");riverArchived=await archivedRiver();riverError="Direct feed unavailable. Open the official OPW station page for readings.";}
+ finally{clearTimeout(timer);renderRiver();button.disabled=false;riverBusy=false;}
 }
 document.addEventListener("DOMContentLoaded",()=>{
  mapping();warnings();
  $("floodExtraRain")?.addEventListener("toggle",()=>{if($("floodExtraRain").open)archive();});
  archive();
  if($("floodRiverRefresh"))$("floodRiverRefresh").addEventListener("click",loadRiver);
- setInterval(()=>{if(!document.hidden){archive();warnings();if(riverLastAttempt&&!riverBusy){showRiver(riverLastRows);if(riverError)set("floodRiverNote",riverError);}}},5*60000);
+ setInterval(()=>{if(!document.hidden){archive();warnings();if(riverLastAttempt&&!riverBusy){renderRiver();}}},5*60000);
  document.addEventListener("visibilitychange",()=>{if(!document.hidden){archive();warnings();}});
 });
 })();
