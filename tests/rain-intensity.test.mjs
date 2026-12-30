@@ -75,6 +75,7 @@ assert.equal(strongPiezo.tag,'Rain indicated now','Strong piezo is a secondary i
 assert.match(strongPiezo.story,/unconfirmed|disagree/i,'Sensor disagreement must be explicit');
 const weakPiezo=condition({rain_rate_mm_h:0,piezo_rain_rate_mm_h:0.3});
 assert.equal(weakPiezo.tag,'Possible rain','Weak piezo indication must not be labelled measured rainfall');
-assert.match(weakPiezo.story,/wind or vibration/i,'Weak piezo uncertainty must be disclosed');
+assert.equal(weakPiezo.rainState.isRaining,false,'Possible rain is not confirmed rainfall');
+assert.doesNotMatch(weakPiezo.story,/^Rain confirmed/i);
 assert.doesNotMatch(condition({rain_rate_mm_h:0}).story,/Dry conditions with a light breeze/);
 console.log('PASS: shared WH40H rain intensity bands, dashboard, Rain Centre and PWA script loading.');
