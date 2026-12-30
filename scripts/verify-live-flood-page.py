@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Read-only live browser verification. Run with Python Playwright/Chromium."""
 import asyncio
+import base64
 import json
+import os
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -21,6 +23,13 @@ async def main():
             report[name] = record
             try:
                 response = await page.goto(BASE, wait_until="domcontentloaded", timeout=45000)
+                if name == "desktop" and os.environ.get("GITHUB_EVENT_NAME") == "push":
+                    # The site is served by a separate Pages workflow; allow deployment to finish.
+                    for attempt in range(12):
+                        if await page.locator("#gisMapStage").count():
+                            break
+                        await page.wait_for_timeout(10000)
+                        response = await page.reload(wait_until="domcontentloaded", timeout=45000)
                 record["http_status"] = response.status if response else None
                 if not response or response.status != 200:
                     raise RuntimeError("Live page HTTP unavailable")
@@ -40,11 +49,63 @@ async def main():
                 record["horizontal_overflow"] = await page.evaluate(
                     "() => document.documentElement.scrollWidth > window.innerWidth + 2")
                 record["title"] = await page.locator("h1").inner_text()
-                record["no_file_imports"] = await page.locator('main input[type="file"]').count() == 0
+                record["no_file_imports"] = await page.locator('main input[type="file"]:not(#gisPhotoA):not(#gisPhotoB)').count() == 0
                 record["map_first"] = await page.locator("#floodMap").evaluate("el => Boolean(el.compareDocumentPosition(document.getElementById('floodObsHeading')) & Node.DOCUMENT_POSITION_FOLLOWING)")
                 record["primary_controls_visible"] = all([await page.locator("#"+key).is_visible() for key in ("terrainPublishedGrid","terrainLayer","floodBase")])
                 record["advanced_collapsed"] = not await page.locator("#terrainPublishedDetails").evaluate("el => el.open")
                 record["extra_rain_collapsed"] = not await page.locator("#floodExtraRain").evaluate("el => el.open")
+                record["explorer_controls"] = {}
+                try:
+                    await page.locator('[data-gis-place="courtown"]').click()
+                    record["explorer_controls"]["locality"] = await page.locator('[data-gis-place="courtown"]').get_attribute("aria-pressed") == "true"
+                    await page.locator("#gisFullscreen").click()
+                    await page.wait_for_function("() => document.querySelector('#gisMapStage').classList.contains('is-fullscreen')")
+                    record["explorer_controls"]["fullscreen"] = await page.locator("#gisMapStage").evaluate("el => el.getBoundingClientRect().width >= innerWidth - 2 && el.getBoundingClientRect().height >= innerHeight - 2")
+                    await page.keyboard.press("Escape")
+                    record["explorer_controls"]["escape"] = not await page.locator("#gisMapStage").evaluate("el => el.classList.contains('is-fullscreen')")
+                    await page.locator("#envUseCentre").click()
+                    record["explorer_controls"]["inspection"] = await page.locator("#envCompare").is_enabled() and "52." in await page.locator("#envPointLocation").inner_text()
+                    await page.locator("#gisReference").select_option("coverage")
+                    await page.wait_for_function("() => document.querySelectorAll('#gisCoverageList article').length === 4",timeout=20000)
+                    record["explorer_controls"]["coverage"] = await page.locator("#gisCoverageList article").count() == 4 and "unavailable" not in (await page.locator("#gisCoverageList").inner_text()).lower()
+                    await page.locator("#gisReference").select_option("incidents")
+                    await page.locator("#gisIncidentFilter").select_option("erosion")
+                    record["explorer_controls"]["incident_filter"] = await page.locator("#gisIncidentList article").count() >= 1 and "Coastal erosion" in await page.locator("#gisIncidentList").inner_text()
+                    await page.locator("#gisIncidentFilter").select_option("all")
+                    await page.locator("#gisReference").select_option("terrain")
+                    await page.locator("#gisMapReset").click()
+                    await page.locator("#gisShare").click()
+                    await page.wait_for_function("() => document.querySelector('#gisMapFeedback').textContent.includes('Map link copied') || !document.querySelector('#gisShareFallback').hidden")
+                    record["explorer_controls"]["share"] = True
+                    await page.locator("#gisPhotoComparison > summary").click()
+                    # Use a valid small image produced directly by the browser instead of any user photo.
+                    png = base64.b64decode(await page.evaluate("""() => {let c=document.createElement('canvas');c.width=2;c.height=2;c.getContext('2d').fillRect(0,0,2,2);return c.toDataURL('image/png').split(',')[1]}"""))
+                    for suffix in ("A","B"):
+                        await page.locator("#gisPhoto"+suffix).set_input_files({"name":"test-"+suffix+".png","mimeType":"image/png","buffer":png})
+                        await page.locator("#gisPhotoImage"+suffix).wait_for(state="visible",timeout=5000)
+                    record["explorer_controls"]["photo_comparison"] = await page.locator("#gisPhotoImageA").get_attribute("src") is not None and "Comparison ready" in await page.locator("#gisPhotoStatus").inner_text()
+                    await page.locator("#gisPhotoClear").click()
+                    record["explorer_controls"]["photo_clear"] = not await page.locator("#gisPhotoImageA").is_visible()
+                    await page.locator("#gisPhotoComparison > summary").click()
+                    # Mock only the public daily archive so the chart test is deterministic.
+                    async def archive_fixture(route):
+                        path = route.request.url.rsplit("/",1)[-1]
+                        if path == "index.json":
+                            payload={"version":1,"records":["2026-12-03.json","2026-12-01.json"]}
+                        else:
+                            key=path[:10]
+                            payload={"version":1,"sampled_at":key+"T15:00:00Z","station_day":"2026-12-02" if key.endswith("03") else "2026-11-30","daily_status":"observed","daily_rain_mm":3.0,"antecedent_7_completed_days_mm":5.0,"antecedent_days_with_data":7,"cahore":{"status":"observed","observed_at":key+"T14:00:00Z","water_level_m":1.5},"boleany":{"status":"observed","observed_at":key+"T14:00:00Z","water_level_m":0.5}}
+                        await route.fulfill(json=payload,headers={"Access-Control-Allow-Origin":"*"})
+                    await page.route("**/environment-archive/**",archive_fixture)
+                    await page.locator("#gisTrendsQuick").click()
+                    await page.wait_for_function("() => document.querySelectorAll('#envDailyCharts svg').length === 3",timeout=15000)
+                    record["explorer_controls"]["archive_trends"] = "2/14 daily snapshots loaded" in await page.locator("#envDailyStatus").inner_text()
+                    await page.locator("#gisTrendDetails > summary").click()
+                    await page.unroute("**/environment-archive/**",archive_fixture)
+                    record["explorer_controls"]["responsive"] = not await page.evaluate("() => document.documentElement.scrollWidth > innerWidth + 2")
+                except Exception as exc:
+                    record["explorer_controls"]["failure"] = False
+                    record["explorer_error"] = str(exc)
                 # Test the optional services once, on desktop, to avoid duplicate traffic.
                 # Successful images establish transport, not geographical data coverage.
                 if name == "desktop" and record["map_initialized"]:
@@ -99,7 +160,7 @@ async def main():
                 record["terrain_checks"] = {}
                 try:
                     await page.locator("#terrainPublishedDetails > summary").click()
-                    for grid, resolution in (("20m",20),("5m",5)):
+                    for grid, resolution in (("20m",20),("5m",5),("5m-north",5),("5m-south",5)):
                         if await page.locator("#terrainPublishedGrid").input_value() != grid:
                             await page.locator("#terrainPublishedGrid").select_option(grid)
                         await page.wait_for_function(
@@ -150,9 +211,9 @@ async def main():
                     await page.locator("#fieldUseCentre").evaluate("el => el.closest('details').open = false")
                 record["passed"] = bool(record["map_initialized"] and record["basemap_tiles_loaded"] and
                                         not record["horizontal_overflow"] and not errors and
-                                        record["title"] == "Environmental GIS" and record["no_file_imports"] and record["map_first"] and record["primary_controls_visible"] and
-                                        record["advanced_collapsed"] and record["extra_rain_collapsed"] and
-                                        record.get("five_m_reload_passed",False) and len(record["terrain_checks"]) == 12 and all(c.get("passed") for c in record["terrain_checks"].values()) and
+                                        record["title"] == "North Wexford Environmental Explorer" and record["no_file_imports"] and record["map_first"] and record["primary_controls_visible"] and
+                                        record["advanced_collapsed"] and record["extra_rain_collapsed"] and len(record["explorer_controls"]) == 11 and all(record["explorer_controls"].values()) and
+                                        record.get("five_m_reload_passed",False) and len(record["terrain_checks"]) == 24 and all(c.get("passed") for c in record["terrain_checks"].values()) and
                                         all(c.get("passed") for c in record.get("environment_checks", {}).values()) and record.get("field_map_centre_check", True) and
                                         all(c.get("passed") for c in record.get("layer_checks", {}).values()) and
                                         record.get("topographic_check", {"passed": True}).get("passed") and

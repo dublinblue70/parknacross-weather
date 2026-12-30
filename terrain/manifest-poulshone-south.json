@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "status": "ready",
+  "crs": "EPSG:2157",
+  "kind": "bare-earth DTM",
+  "units": "m",
+  "encoding": "float32-le",
+  "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+  "attribution": "Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence.",
+  "x": 718200,
+  "y": 652700,
+  "width": 480,
+  "height": 480,
+  "dx": 5,
+  "dy": 5,
+  "valid_cells": 144374,
+  "study_area": "poulshone-south",
+  "bbox_wgs84": [
+    -6.255474957347127,
+    52.59058312525854,
+    -6.2191971041201635,
+    52.61267137202376
+  ],
+  "grid_coverage_fraction": 0.6266232638888889,
+  "sources": [
+    {
+      "file": "OPW_3272_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3272.zip",
+      "sha256": "d921a69a4bf698b0b004c1e31a81f4c928bef72d67344178a323d9fdd5b56cb6",
+      "archive_sha256": "571ab0b3b871458aadb8f221aa270bbbfd67c3d93e836c3b80a6de1f2fc530f5",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3273_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3273.zip",
+      "sha256": "2e41567b79e1855f51a8b0c35fd6f13f80781e7f826f83301ad48a3125892846",
+      "archive_sha256": "418924802ce786b406ef2d5a22bc967b74262981aba1bca50b473ceb695a9549",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3301_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3301.zip",
+      "sha256": "21d8039316b9b0cf3b18c4a224c8a25b1a688c17f36cde6c102ecee1fdc30a33",
+      "archive_sha256": "1842c18436df4776fa3f26fbb3f32067877428e6468ab00307f8f7f397060593",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    },
+    {
+      "file": "OPW_3302_DTM.tif",
+      "url": "https://gsi.geodata.gov.ie/downloads/LiDAR/OPW_NASC/OPW_3302.zip",
+      "sha256": "7f6ffed7b3aa7a39246d81b7843b2a88faf9d05adf454f48f4a538ae4542305d",
+      "archive_sha256": "0473b854ee61e533eb7b8f44c13772dcfe04572d42807d8161ccaa925220729a",
+      "capture_date": "2011",
+      "licence": "CC BY 4.0",
+      "native_resolution_m": 2,
+      "vertical_datum": "Malin Head (survey metadata; not encoded in tile CRS)",
+      "source_crs": "WGS84 transverse Mercator with ITM parameters; transformed to EPSG:2157",
+      "rms_error": "Within +/-200mm"
+    }
+  ],
+  "review": {
+    "approved": true,
+    "date": "2026-12-01",
+    "notes": "Locally reproduced from uploaded, previously reviewed 2011 OPW archives; all 17 archive and DTM hashes matched; coverage image inspected; source NoData preserved; no independent water mask or surveyed elevation validation. Experimental display only."
+  },
+  "methodology": "5 m nearest resampling, no infill; separate in-grid routing, not flood risk.",
+  "layers": {
+    "elevation": {
+      "file": "terrain-3d623e103a407fc5-elevation.f32",
+      "sha256": "939ccb549c5fdf4c09ce4efbbf1311b6bca4f177ac9a2db2030c13d3f748b9ec",
+      "bytes": 921600
+    },
+    "slope": {
+      "file": "terrain-3d623e103a407fc5-slope.f32",
+      "sha256": "6ef24b6e54cfef1032e0cf6bd5fee5641e1f8156edb373ed3d80c52bc85d5c7a",
+      "bytes": 921600
+    },
+    "depression": {
+      "file": "terrain-3d623e103a407fc5-depression.f32",
+      "sha256": "7d443ac89c241a230bb3811cba87e46da0a772741b0152f25bbec0d819be5f20",
+      "bytes": 921600
+    },
+    "accumulation": {
+      "file": "terrain-3d623e103a407fc5-accumulation.f32",
+      "sha256": "3db0ddf5fd60abadd719c340d6e761c6d46fe2bb89e8790406fc61ddf9699a07",
+      "bytes": 921600
+    }
+  }
+}

@@ -69,7 +69,8 @@ function selectPoint(ll){
  if(marker)marker.remove();
  marker=L.circleMarker(ll,{radius:6,color:"#fff",weight:2,fillColor:"#df9b40",fillOpacity:.9,interactive:false}).addTo(map);
  set("envPointLocation",ll.lat.toFixed(5)+", "+ll.lng.toFixed(5));
- set("envCompareResult","Point selected. Compare official data when ready.");
+ set("envCompareResult","");
+ $("envCompare").disabled=busy;
 }
 async function pointArc(url,field,ll){
  const d=await json(url,arcParams(ll.lng+","+ll.lat,"esriGeometryPoint",field,false),250000);
@@ -116,7 +117,7 @@ async function compare(){
  const t=window.ParknacrossTerrain?.sampleAt(ll);
  const box=$("envCompareResult");box.replaceChildren();
  const dl=document.createElement("dl");dl.className="env-readout";
- for(const [k,v] of comparison(t,...values)){const a=document.createElement("dt"),b=document.createElement("dd");a.textContent=k;b.textContent=v;dl.append(a,b);}
+ for(const [k,v] of comparison(t,...values).slice(-3)){const a=document.createElement("dt"),b=document.createElement("dd");a.textContent=k;b.textContent=v;dl.append(a,b);}
  const p=document.createElement("p");p.className="flood-note";p.textContent="Joint screening evidence only. Low slope, local depressions, concentrated drainage, poorly drained soils, low subsoil permeability and artificial surfaces may be relevant, but the factors have different scales and dates. No weights, hazard classes, flood probability or property assessment are inferred. Missing data is unknown.";
  box.append(dl,p);
  }catch(e){if(selected===ll)set("envCompareResult","Point comparison unavailable: "+e.message);}
@@ -139,5 +140,5 @@ function attach(m){
  $("envCompare").addEventListener("click",compare);
  window.ParknacrossField?.attach(map);
 }
-window.ParknacrossEnvironment={attach};
+window.ParknacrossEnvironment={attach,inspect:ll=>{if(map)selectPoint(ll);}};
 })();

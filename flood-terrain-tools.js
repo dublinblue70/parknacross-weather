@@ -18,7 +18,7 @@ function clear(){
  $("terrainVisible").checked=false;
  if($("terrainDownloadRaster"))$("terrainDownloadRaster").disabled=true;
  if($("terrainDataManifest"))$("terrainDataManifest").hidden=true;
- set("terrainLegend","No numerical terrain layer loaded.");set("terrainReadout","Click the map to inspect terrain once it has loaded.");
+ $("terrainRamp").style.background="none";set("terrainLegend","No numerical terrain layer loaded.");set("terrainReadout","Click the map to inspect terrain once it has loaded.");
 }
 async function tiff(file){
  const mod=await import("https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm");
@@ -31,14 +31,14 @@ async function tiff(file){
  const z=Float64Array.from(a,n=>Number.isFinite(n)&&n>=-100&&n<=1500&&(nodata===null||n!==nodata)?n:NaN);
  return core.validate({w,h,x,y,dx,dy:-ry,z});
 }
-function activate(g,a,description,{fit=false}={}){
+function activate(g,a,description,{fit=false,layer="elevation"}={}){
  const corners=[[g.x,g.y],[g.x+g.w*g.dx,g.y],[g.x,g.y-g.h*g.dy],[g.x+g.w*g.dx,g.y-g.h*g.dy]].map(p=>toLL(...p));
  const bounds=L.latLngBounds(corners);
  if(!bounds.intersects(L.latLngBounds([52.35,-6.65],[52.95,-5.95])))throw Error("Raster does not intersect the North Wexford study area.");
  grid=g;analysis=a;grid.bounds=bounds;loaded=true;
  for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainVisible"])$(id).disabled=false;
  $("terrainVisible").checked=true;
- $("terrainLayer").value="elevation";$("terrainMode").value="inspect";mode="inspect";
+ $("terrainLayer").value=layer;$("terrainMode").value="inspect";mode="inspect";
  set("terrainStatus",description);
  if(fit)map.fitBounds(bounds,{maxZoom:16});
  draw();
@@ -62,6 +62,8 @@ async function loadPublished(){
  if($("terrainLoad")?.disabled)return;
  const token=++request;
  const choice=$("terrainPublishedGrid")?.value||"20m";
+ const desiredLayer=["elevation","slope","depression","accumulation","drainage","concurrence"].includes($("terrainLayer").value)?$("terrainLayer").value:"elevation";
+ const preserveView=window.ParknacrossExplorer?.consumeInitialView(choice);
  const catalogue={"20m":{label:"20 m regional",file:"manifest.json",id:"20"},"5m":{label:"5 m Parknacross",file:"manifest-5m.json",id:"5"},"5m-north":{label:"5 m Courtown north",file:"manifest-courtown-north.json",id:"North"},"5m-south":{label:"5 m Poulshone south",file:"manifest-poulshone-south.json",id:"South"}};
  const entry=catalogue[choice]||catalogue["20m"],label=entry.label,detailed=choice!=="20m",manifestPath="terrain/"+entry.file;
  publishedController?.abort();
@@ -113,7 +115,7 @@ async function loadPublished(){
  }
  publishedStatus("Rendering "+label+" terrain…");
  await new Promise(resolve=>setTimeout(resolve,0));if(token!==request)return;
- clear();activate(g,a,"Published DTM · "+g.dx+" × "+g.dy+" m grid · "+m.vertical_datum+" · reviewed "+m.review.date+" · experimental derived layers",{fit:detailed});
+ clear();activate(g,a,"Published DTM · "+g.dx+" × "+g.dy+" m grid · "+m.vertical_datum+" · reviewed "+m.review.date+" · experimental derived layers",{fit:detailed&&!preserveView,layer:desiredLayer});
  activePublishedChoice=label;
  $("terrainDataManifest").href=manifestPath;
  $("terrainDataManifest").hidden=false;
@@ -122,6 +124,7 @@ async function loadPublished(){
  publishedStatus(label+" loaded · "+g.dx+" m grid · survey "+surveyDates+" · "+(100*count/n).toFixed(1)+"% grid coverage (including sea). Experimental terrain, not flood risk.");
  set("terrainPublishedAttribution","Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence. Source NoData preserved; no independent water-body mask or field validation. Survey heights are not current measurements.");
  window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:entry.id,ok:true}}));
+ window.dispatchEvent(new CustomEvent("parknacross:gis-terrain-ready",{detail:{choice}}));
  // Public terrain is loaded automatically, but research controls remain collapsed.
  }catch(e){if(token===request){const reason=e.name==="AbortError"?"Terrain download timed out. Try again on a stable connection":e.message||"Published terrain unavailable";const message=label+": "+reason+(loaded?"; "+(activePublishedChoice||"previous imported")+" layer retained.":"; no numerical terrain loaded.");publishedStatus(message);set("terrainStatus",message);window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:entry.id,ok:false}}));}}
  finally{clearTimeout(timer);controller.abort();if(token===request){publishedController=null;if(button)button.disabled=false;}}
@@ -156,6 +159,7 @@ function selectedArray(key){
 function draw(){
  if(!loaded)return;
  if(overlay)overlay.remove();overlay=null;
+ $("terrainRamp").style.background="none";
  if(!$("terrainVisible").checked){set("terrainLegend","Numerical overlay hidden; point readings remain available.");return;}
  const key=$("terrainLayer").value,g=grid;
  const a=selectedArray(key);if(!a){set("terrainLegend","Choose upstream catchment mode and tap a covered outlet on the map.");return;}

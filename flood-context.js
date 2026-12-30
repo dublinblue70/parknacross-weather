@@ -108,17 +108,9 @@ function mapping(){
  }});
  const hillshade=new Hillshade("",{opacity:0.65,zIndex:2,maxZoom:17,minZoom:11,attribution:'<a href="https://data.gov.ie/dataset/open-topographic-lidar-data">GSI / OPW coastal LiDAR</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'});
  if($("floodLidar"))layers.push({layer:hillshade,control:$("floodLidar"),name:"Coastal LiDAR hillshade",kind:"lidar"});
- const historical=L.layerGroup();
- const localities=[{name:"Gorey",position:[52.6761,-6.2928]},{name:"Courtown",position:[52.64482,-6.22782]}];
- for(const location of localities){
-   const content=document.createElement("div"),title=document.createElement("strong"),detail=document.createElement("p"),link=document.createElement("a");
-   title.textContent=location.name+" · 3 November 2022";
-   detail.textContent="Reported flooding in this locality. Marker represents the town centre, not the actual flood location or extent.";
-   link.href="https://www.rte.ie/news/regional/2022/1103/1333072-gorey-flooding/";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Source: RTÉ report";
-   content.append(title,detail,link);
-   L.circleMarker(location.position,{radius:7,color:"#fff",weight:2,fillColor:"#a84c19",fillOpacity:0.9}).bindPopup(content).addTo(historical);
- }
- if($("floodHistory"))layers.push({layer:historical,control:$("floodHistory"),name:"Reported flooding localities",kind:"history"});
+ window.ParknacrossExplorer?.prepare(map);
+ const historical=window.ParknacrossExplorer?.incidentLayer()||L.layerGroup();
+ if($("floodHistory"))layers.push({layer:historical,control:$("floodHistory"),name:"Documented environmental incidents",kind:"history"});
  let active=street,baseTileError=false;
  const baseStatus=()=>set("floodMapStatus",active===street?"Street map · location reference":"Topographic map · generalised terrain and contours, not flood zones");
  for(const layer of [street,topo]){
@@ -135,7 +127,7 @@ function mapping(){
    for(const x of layers.filter(x=>x.control.checked)){
      if(x.kind){
        const note=document.createElement("p");
-       note.textContent=x.kind==="lidar"?"Grey relief: 2 m source grid, 2006–07 coastal survey. Zoom in to level 11 or higher. Coverage is patchy and may be absent locally; blank tiles are not evidence of low risk. Shading does not represent elevation values or flood depth.":"Orange markers: documented locality references, not individual flood sites or inundation boundaries.";
+       note.textContent=x.kind==="lidar"?"Grey relief: 2 m source grid, 2006–07 coastal survey. Zoom in to level 11 or higher. Coverage is patchy and may be absent locally; blank tiles are not evidence of low risk. Shading does not represent elevation values or flood depth.":"Blue markers: documented flooding; amber: erosion; purple: historical drainage incidents. These are historical references, not incident extents or current conditions.";
        target.append(note);continue;
      }
      const label=document.createElement("span");label.textContent=x.name+" · EPA legend";
@@ -157,7 +149,8 @@ function mapping(){
  try{window.ParknacrossTerrain?.attach(map);}catch(e){set("terrainStatus","Terrain tools unavailable; the reference map remains available.");}
  try{window.ParknacrossField?.attach(map);}catch(e){set("fieldSaveStatus","Local survey tools unavailable.");}
  try{window.ParknacrossEnvironment?.attach(map);}catch(e){set("envCompareResult","Environmental reference tools unavailable.");}
- }catch(e){set("floodMapStatus","Map unavailable. Use the official map links below.");set("floodLayerStatus","Map layers unavailable.");for(const id of ["floodBase","floodRivers","floodCatchments","floodSubcatchments","floodLidar","floodHistory","floodReset"])if($(id))$(id).disabled=true;}
+ try{window.ParknacrossExplorer?.attach(map);}catch(e){set("gisMapFeedback","Some explorer controls are unavailable.");$("gisMapFeedback").hidden=false;}
+ }catch(e){set("floodMapStatus","Map unavailable. Use the official map links below.");set("floodLayerStatus","Map layers unavailable.");for(const id of ["floodBase","floodRivers","floodCatchments","floodSubcatchments","floodLidar","floodHistory","floodReset","gisReference","gisMapReset","gisFullscreen","gisShare","gisCoverageToggle","gisIncidentsMap","envUseCentre","envCompare"])if($(id))$(id).disabled=true;}
 }
 // Read the documented OPW station-specific public CSV, on demand only.
 // A browser CORS failure is reported rather than silently substituting a gauge.

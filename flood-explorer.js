@@ -1,0 +1,269 @@
+/* North Wexford public GIS map controls. No private survey records are shared. */
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const set=(id,s)=>{if($(id))$(id).textContent=s;};
+const places={
+ gorey:{label:"Gorey",lat:52.6761,lng:-6.2928,zoom:14},
+ courtown:{label:"Courtown",lat:52.64482,lng:-6.22782,zoom:15},
+ riverchapel:{label:"Riverchapel",lat:52.63724,lng:-6.23427,zoom:15},
+ ardamine:{label:"Ardamine",lat:52.62167,lng:-6.22944,zoom:15},
+ poulshone:{label:"Poulshone",lat:52.61768,lng:-6.22441,zoom:15},
+ cahore:{label:"Cahore",lat:52.568943,lng:-6.201724,zoom:15}
+};
+// Locality viewpoints, not addresses or surveyed locations. Sources:
+// OSM/GeoNames existing locality points, Riverchapel: https://ie.geoview.info/riverchapel%2C52241379n
+// Ardamine: https://mapcarta.com/18279552; Poulshone: https://ireland.worldplaces.me/places-in-gorey/17527497-poulshone-beach.html
+// Cahore: https://www.sportireland.ie/outdoors/walking/trails/cahore-point-coastal-walk
+const grids=[
+ {key:"20m",name:"Regional · 20 m",file:"manifest.json",color:"#79c9e8"},
+ {key:"5m",name:"Parknacross · 5 m",file:"manifest-5m.json",color:"#7ed0af"},
+ {key:"5m-north",name:"Courtown north · 5 m",file:"manifest-courtown-north.json",color:"#7ed0af"},
+ {key:"5m-south",name:"Poulshone south · 5 m",file:"manifest-poulshone-south.json",color:"#7ed0af"}
+];
+const layers=["elevation","slope","depression","accumulation","drainage","concurrence","catchment"];
+const referenceIds=["floodRivers","floodCatchments","floodSubcatchments","floodLidar","floodHistory","envSoil","envPermeability","envLand"];
+const presets={rivers:"floodRivers",catchments:"floodCatchments",soil:"envSoil",permeability:"envPermeability",land:"envLand",incidents:"floodHistory"};
+const explanations={
+ elevation:"Ground height in metres from the historical bare-earth terrain survey.",
+ slope:"Steepness of the ground, calculated in degrees.",
+ depression:"Terrain hollows inferred from the filled elevation surface, not water or flood depth.",
+ accumulation:"Estimated surface area contributing to a cell within this grid; boundaries can truncate it.",
+ drainage:"Potential routes of concentrated surface drainage, not observed streams or flooding.",
+ catchment:"Use the advanced GIS tools and select an outlet to calculate the estimated upstream area within the grid.",
+ concurrence:"Experimental count of three terrain indicators, not a flood-risk classification."
+};
+const events=[
+ {id:"flood-2022-gorey",type:"flood",date:"2022-11-03",dateLabel:"3 Nov 2022",place:"Gorey",lat:52.6761,lng:-6.2928,precision:"Approximate locality centre",description:"Heavy rainfall was followed by reported flooding and road disruption in Gorey.",source:"RTÉ · 3 Nov 2022",url:"https://www.rte.ie/news/regional/2022/1103/1333072-gorey-flooding/"},
+ {id:"flood-2022-courtown",type:"flood",date:"2022-11-03",dateLabel:"3 Nov 2022",place:"Courtown",lat:52.64482,lng:-6.22782,precision:"Approximate locality centre",description:"Flooding was reported in Courtown following heavy rain.",source:"RTÉ · 3 Nov 2022",url:"https://www.rte.ie/news/regional/2022/1103/1333072-gorey-flooding/"},
+ {id:"drainage-2008-riverchapel",type:"drainage",date:"2008-06",dateLabel:"June 2008 report · earlier incidents",place:"Riverchapel",lat:52.63724,lng:-6.23427,precision:"Approximate village centre; not the affected property or pump location",description:"A council engineering report documented earlier sewer surcharging during heavy rain and pump blockage. It also reported remedial works and no further spills by the report date. This is not a current road-drain fault.",source:"Wexford County Council report filed with EPA · June 2008",url:"https://epawebapp.epa.ie/licences/lic_eDMS/090151b2802454aa.pdf#page=20"},
+ {id:"erosion-2026-courtown",type:"erosion",date:"2026-02-07",dateLabel:"7 Feb 2026",place:"Courtown Beach",lat:52+39/60+14/3600,lng:-(6+13/60+21.2/3600),precision:"Published photograph reference point; not a mapped erosion extent",description:"Documented field photographs show a storm-related dune scarp and shoreline recession. This is not a measured erosion rate.",source:"Shoreline change study · Figure 11",url:"https://doi.org/10.3390/su18073280"}
+];
+const colors={flood:"#45a8e7",erosion:"#e4a857",drainage:"#aa9bd9"};
+const typeLabel={flood:"Flooding",erosion:"Coastal erosion",drainage:"Drainage / blockage"};
+let map,historyGroup,coverageGroup,coverageData,coverageLoading,coverageOn=false,initial,initialPending=false,applying=false,wantsTerrain=true,selectedPoint=null,fullscreen=false;
+const validKey=(v,a)=>a.includes(v);
+function parseShare(search){
+ const p=new URLSearchParams(search);
+ if(!p.has("lat")||!p.has("lng")||!p.has("z"))return null;
+ const lat=Number(p.get("lat")),lng=Number(p.get("lng")),zoom=Number(p.get("z"));
+ if(!p.get("lat").trim()||!p.get("lng").trim()||!p.get("z").trim()||!Number.isFinite(lat)||!Number.isFinite(lng)||lat<52.35||lat>52.95||lng< -6.65||lng> -5.95||!Number.isInteger(zoom)||zoom<8||zoom>17)return null;
+ const area=validKey(p.get("area"),grids.map(g=>g.key))?p.get("area"):"20m";
+ const layer=validKey(p.get("layer"),layers)&&p.get("layer")!=="catchment"?p.get("layer"):"elevation";
+ const base=p.get("base")==="terrain"?"terrain":"street";
+ const references=[...new Set((p.get("refs")||"").split(",").filter(v=>referenceIds.includes(v)))];
+ const kind=validKey(p.get("events"),["all","flood","erosion","drainage"])?p.get("events"):"all";
+ const parts=(p.get("point")||"").split(",");
+ const point=parts.length===2&&parts.every(v=>v.trim()&&Number.isFinite(Number(v)))&&Number(parts[0])>=52.35&&Number(parts[0])<=52.95&&Number(parts[1])>=-6.65&&Number(parts[1])<=-5.95?{lat:Number(parts[0]),lng:Number(parts[1])}:null;
+ return {lat,lng,zoom,area,layer,base,references,point,terrain:p.get("terrain")!=="0",coverage:p.get("coverage")==="1",kind};
+}
+function shareUrl(state,base){
+ const url=new URL("flood.html",base);
+ const p=url.searchParams;
+ p.set("lat",state.lat.toFixed(5));p.set("lng",state.lng.toFixed(5));p.set("z",String(Math.round(state.zoom)));
+ p.set("area",state.area);p.set("layer",state.layer==="catchment"?"elevation":state.layer);p.set("base",state.base);
+ const refs=state.references.filter(id=>referenceIds.includes(id));if(refs.length)p.set("refs",refs.join(","));
+ if(state.point)p.set("point",state.point.lat.toFixed(5)+","+state.point.lng.toFixed(5));
+ if(!state.terrain)p.set("terrain","0");if(state.coverage)p.set("coverage","1");if(state.kind!=="all")p.set("events",state.kind);
+ return url.href;
+}
+function prepare(m){
+ map=m;
+ initial=parseShare(location.search);
+ if(initial){
+  initialPending=true;wantsTerrain=initial.terrain;
+  $("terrainPublishedGrid").value=initial.area;
+  $("terrainLayer").value=initial.layer;
+  map.setView([initial.lat,initial.lng],initial.zoom);
+ }
+}
+function consumeInitialView(choice){const preserve=initialPending&&initial?.area===choice;initialPending=false;return preserve;}
+function change(id,checked){
+ const n=$(id);if(!n||n.disabled||n.checked===checked)return;
+ n.checked=checked;n.dispatchEvent(new Event("change",{bubbles:true}));
+}
+function feedback(s){const n=$("gisMapFeedback");n.hidden=!s;n.textContent=s;}
+function layerExplanation(){set("gisLayerExplanation",wantsTerrain?explanations[$("terrainLayer").value]||"Historical terrain analysis.":"Reference view only. Tap a point to inspect numerical terrain where available.");}
+const referenceNotes={soil:["envSoilStatus","Indicative drainage: green = better drained, blue = poorly drained, grey = other/unknown. Pilot reference mapping, not current moisture."],permeability:["envPermeabilityStatus","Subsoil permeability: green = high, yellow = moderate, blue = low. Indicative classifications, not measured infiltration."],land:["envLandStatus","CORINE 2018 revised: generalised land-cover mapping, not building-level detail. Open More map layers for the official legend."]};
+let lastReference=null;
+function referenceStatus(){
+ const n=$("gisReferenceStatus"),value=$("gisReference").value;
+ const k=referenceNotes[value]?value:(lastReference&&referenceNotes[lastReference]&&!$(presets[lastReference]).checked&&/unavailable|no mapped|incomplete/i.test($(referenceNotes[lastReference][0]).textContent)?lastReference:null);
+ if(k){const [id,legend]=referenceNotes[k];n.hidden=false;n.textContent=$(id).textContent+" · "+legend;}else{n.hidden=true;n.textContent="";}
+}
+function syncPreset(){
+ if(applying)return;
+ const checked=referenceIds.filter(id=>$(id)?.checked);
+ let v="custom";
+ if(!checked.length)v=coverageOn?"coverage":wantsTerrain?"terrain":"street";
+ else if(checked.length===1&&!coverageOn&&!wantsTerrain)v=Object.keys(presets).find(k=>presets[k]===checked[0])||"custom";
+ $("gisReference").value=v;layerExplanation();referenceStatus();
+}
+function selectReference(value){
+ if(value==="custom")return;
+ lastReference=referenceNotes[value]?value:null;
+ applying=true;
+ wantsTerrain=value==="terrain";
+ for(const id of referenceIds)change(id,presets[value]===id);
+ change("terrainVisible",wantsTerrain);
+ setCoverage(value==="coverage");
+ applying=false;syncPreset();
+ if(value==="incidents")$("gisIncidentDetails").open=true;
+}
+function place(key){const v=places[key];if(!v)return;map.setView([v.lat,v.lng],v.zoom);for(const b of document.querySelectorAll("[data-gis-place]"))b.setAttribute("aria-pressed",String(b.dataset.gisPlace===key));}
+function selectedEvents(){const k=$("gisIncidentFilter")?.value||"all";return events.filter(e=>k==="all"||e.type===k).sort((a,b)=>b.date.localeCompare(a.date));}
+function eventContent(e){
+ const c=document.createElement("div"),title=document.createElement("strong"),d=document.createElement("p"),small=document.createElement("small"),a=document.createElement("a");
+ title.textContent=e.place+" · "+typeLabel[e.type]+" · "+e.dateLabel;d.textContent=e.description;small.textContent=e.precision;
+ a.href=e.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=e.source;
+ c.append(title,d,small,document.createElement("br"),a);return c;
+}
+function renderIncidents(){
+ const records=selectedEvents(),list=$("gisIncidentList");
+ historyGroup?.clearLayers();list?.replaceChildren();
+ if(!records.length){if(list)list.textContent="No independently confirmed incidents of this type have been added.";return;}
+ for(const e of records){
+  if(historyGroup)L.circleMarker([e.lat,e.lng],{radius:8,color:"#fff",weight:2,fillColor:colors[e.type],fillOpacity:.9}).bindPopup(eventContent(e)).addTo(historyGroup);
+  if(!list)continue;
+  const article=document.createElement("article"),h=document.createElement("h3"),note=document.createElement("small"),d=document.createElement("p"),line=document.createElement("div"),b=document.createElement("button"),a=document.createElement("a");
+  h.textContent=e.place+" · "+typeLabel[e.type];note.textContent=e.dateLabel+" · "+e.precision;d.textContent=e.description;
+  line.className="gis-event-actions";b.className="button";b.type="button";b.textContent="View on map";b.disabled=!map;b.addEventListener("click",()=>{if(!map)return;selectReference("incidents");map.setView([e.lat,e.lng],15);$("gisMapStage").scrollIntoView({block:"start"});});
+  a.href=e.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=e.source+" ↗";line.append(b,a);article.append(h,note,d,line);list.append(article);
+ }
+}
+function incidentLayer(){historyGroup=L.layerGroup();renderIncidents();return historyGroup;}
+function validManifest(m){
+ return m&&m.status==="ready"&&m.review?.approved===true&&m.crs==="EPSG:2157"&&Number.isFinite(m.dx)&&m.dx>0&&Number.isFinite(m.grid_coverage_fraction)&&m.grid_coverage_fraction>=0&&m.grid_coverage_fraction<=1&&Array.isArray(m.bbox_wgs84)&&m.bbox_wgs84.length===4&&m.bbox_wgs84.every(Number.isFinite)&&m.bbox_wgs84[0]>=-6.65&&m.bbox_wgs84[2]<=-5.95&&m.bbox_wgs84[1]>=52.35&&m.bbox_wgs84[3]<=52.95&&m.bbox_wgs84[0]<m.bbox_wgs84[2]&&m.bbox_wgs84[1]<m.bbox_wgs84[3];
+}
+async function loadCoverage(){
+ const results=await Promise.all(grids.map(async g=>{
+  const c=new AbortController(),timer=setTimeout(()=>c.abort(),12000);
+  try{const r=await fetch("terrain/"+g.file,{signal:c.signal,cache:"no-store"});if(!r.ok)throw Error();const m=await r.json();if(!validManifest(m))throw Error();return {...g,m};}catch{return {...g,m:null};}finally{clearTimeout(timer);}
+ }));
+ coverageData=results;
+ return results;
+}
+function renderCoverage(){
+ if(!coverageGroup||!coverageData)return;
+ coverageGroup.clearLayers();
+ const list=$("gisCoverageList");list.replaceChildren();
+ for(const g of coverageData){
+  const a=document.createElement("article"),copy=document.createElement("div"),name=document.createElement("strong"),small=document.createElement("small");name.textContent=g.name;copy.append(name,small);a.append(copy);
+  if(g.m){
+   const b=g.m.bbox_wgs84,bounds=L.latLngBounds([b[1],b[0]],[b[3],b[2]]);
+   small.textContent=(100*g.m.grid_coverage_fraction).toFixed(1)+"% valid cells · 2011 survey · rectangle includes missing areas";
+   const tip=document.createElement("span");tip.textContent=g.name+" · "+small.textContent;
+   L.rectangle(bounds,{color:g.color,weight:2,dashArray:"6 4",fillOpacity:.025,interactive:true}).bindPopup(tip).addTo(coverageGroup);
+   const button=document.createElement("button");button.type="button";button.className="button";button.textContent="Zoom";button.addEventListener("click",()=>{map.fitBounds(bounds,{maxZoom:16});$("gisMapStage").scrollIntoView({block:"start"});});a.append(button);
+  }else small.textContent="Ready reviewed metadata unavailable; footprint not shown.";
+  list.append(a);
+ }
+}
+async function setCoverage(on){
+ coverageOn=on;const button=$("gisCoverageToggle");
+ button.setAttribute("aria-pressed",String(on));button.textContent=on?"Hide grid footprints":"Show grid footprints on map";
+ if(!on){if(coverageGroup)map.removeLayer(coverageGroup);syncPreset();return;}
+ $("gisCoverageDetails").open=true;
+ if(!coverageData||coverageData.some(g=>!g.m)){
+  if(!coverageLoading){set("gisCoverageList","Checking reviewed grid footprints…");coverageLoading=loadCoverage().finally(()=>{coverageLoading=null;});}
+  await coverageLoading;
+ }
+ if(!coverageOn)return;
+ coverageGroup=coverageGroup||L.layerGroup();renderCoverage();coverageGroup.addTo(map);syncPreset();
+}
+function setPoint(ll){
+ selectedPoint={lat:ll.lat,lng:ll.lng};
+ const v=window.ParknacrossTerrain?.sampleAt(ll);
+ const fmt=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):"Unavailable";
+ set("terrainReadout",!v||!Number.isFinite(v.elevation)?"No numerical terrain result at this point. You can still check official reference classifications.":"Elevation "+fmt(v.elevation)+" m · slope "+fmt(v.slope)+"° · terrain fill depth "+fmt(v.depression,2)+" m · in-grid contributing area "+fmt(v.accumulation,0)+" m².");
+}
+function openFull(on){
+ const stage=$("gisMapStage"),button=$("gisFullscreen");fullscreen=on;stage.classList.toggle("is-fullscreen",on);document.body.classList.toggle("gis-map-expanded",on);button.setAttribute("aria-expanded",String(on));button.textContent=on?"Exit full screen":"Full screen";
+ if(on){stage.setAttribute("role","dialog");stage.setAttribute("aria-modal","true");stage.setAttribute("aria-label","Full screen environmental map");}else{stage.removeAttribute("role");stage.removeAttribute("aria-modal");stage.removeAttribute("aria-label");}
+ requestAnimationFrame(()=>{map.invalidateSize({pan:false});button.focus({preventScroll:true});});
+}
+async function copyView(){
+ const c=map.getCenter();
+ if(c.lat<52.35||c.lat>52.95||c.lng< -6.65||c.lng> -5.95){feedback("Reset to a North Wexford location before sharing.");return;}
+ const url=shareUrl({lat:c.lat,lng:c.lng,zoom:map.getZoom(),area:$("terrainPublishedGrid").value,layer:$("terrainLayer").value,base:$("floodBase").value,references:referenceIds.filter(id=>$(id).checked),terrain:wantsTerrain,coverage:coverageOn,kind:$("gisIncidentFilter").value,point:selectedPoint},location.href);
+ const fallback=$("gisShareFallback");fallback.hidden=true;
+ try{await navigator.clipboard.writeText(url);feedback("Map link copied. Includes map centre, selected map point and public layers, not private surveys.");}
+ catch{fallback.hidden=false;$("gisShareUrl").value=url;$("gisShareUrl").focus();$("gisShareUrl").select();feedback("Copy this map link. It includes the map centre, selected map point and public layers only.");}
+}
+function photoTools(){
+ const urls={A:null,B:null},serial={A:0,B:0};
+ const note=$("gisPhotoStatus");
+ function status(){
+  const a=$("gisPhotoDateA").value,b=$("gisPhotoDateB").value;
+  if(!urls.A||!urls.B){note.textContent="Select two photographs to compare.";return;}
+  if(a&&b&&b<a){note.textContent="The later capture date precedes the earlier date; check the labels.";return;}
+  note.textContent="Comparison ready · "+$("gisPhotoSite").value+($("gisPhotoReference").value.trim()?" · "+$("gisPhotoReference").value.trim():"")+(a&&b?" · "+a+" to "+b:" · capture dates not both entered")+". No measurements or files are uploaded.";
+ }
+ function clear(key){
+  serial[key]++;if(urls[key])URL.revokeObjectURL(urls[key]);urls[key]=null;
+  const im=$("gisPhotoImage"+key);im.hidden=true;im.removeAttribute("src");
+ }
+ for(const key of ["A","B"]){
+  const input=$("gisPhoto"+key),im=$("gisPhotoImage"+key);
+  input.addEventListener("change",()=>{
+   clear(key);const f=input.files[0];if(!f){status();return;}
+   if(!["image/jpeg","image/png","image/webp","image/gif","image/avif"].includes(f.type)||f.size>20*1024*1024){input.value="";note.textContent="Choose a supported photograph up to 20 MB.";return;}
+   const token=serial[key],url=URL.createObjectURL(f);urls[key]=url;
+   im.onload=()=>{if(serial[key]===token){im.hidden=false;status();}};
+   im.onerror=()=>{if(serial[key]===token){clear(key);input.value="";note.textContent="This photograph could not be displayed.";}};im.src=url;
+  });
+  $("gisPhotoDate"+key).addEventListener("change",status);
+ }
+ $("gisPhotoSite").addEventListener("change",status);$("gisPhotoReference").addEventListener("input",status);
+ $("gisPhotoClear").addEventListener("click",()=>{for(const k of ["A","B"]){clear(k);$("gisPhoto"+k).value="";$("gisPhotoDate"+k).value="";}status();});
+ window.addEventListener("pagehide",e=>{if(!e.persisted)for(const k of ["A","B"])if(urls[k])URL.revokeObjectURL(urls[k]);});
+}
+function attach(m){
+ map=m;
+ for(const b of document.querySelectorAll("[data-gis-place]")){b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>place(b.dataset.gisPlace));}
+ map.on("moveend",()=>{for(const b of document.querySelectorAll("[data-gis-place]")){const p=places[b.dataset.gisPlace],c=map.getCenter();if(Math.abs(c.lat-p.lat)>.002||Math.abs(c.lng-p.lng)>.002)b.setAttribute("aria-pressed","false");}});
+ $("gisMapReset").addEventListener("click",()=>{$("floodReset").click();for(const b of document.querySelectorAll("[data-gis-place]"))b.setAttribute("aria-pressed","false");});
+ $("gisFullscreen").addEventListener("click",()=>openFull(!fullscreen));
+ document.addEventListener("keydown",e=>{
+  if(!fullscreen)return;
+  if(e.key==="Escape"){e.preventDefault();openFull(false);}
+  if(e.key==="Tab"){
+   const stage=$("gisMapStage"),nodes=[...stage.querySelectorAll("button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href],[tabindex]")].filter(n=>n.tabIndex>=0&&n.getClientRects().length);
+   if(!nodes.length)return;
+   if(e.shiftKey&&document.activeElement===nodes[0]){e.preventDefault();nodes.at(-1).focus();}
+   else if(!e.shiftKey&&document.activeElement===nodes.at(-1)){e.preventDefault();nodes[0].focus();}
+  }
+ });
+ $("gisShare").addEventListener("click",copyView);
+ $("gisReference").addEventListener("change",e=>selectReference(e.target.value));
+ const observer=new MutationObserver(referenceStatus);
+ for(const [id] of Object.values(referenceNotes))observer.observe($(id),{childList:true,subtree:true,characterData:true});
+ for(const id of referenceIds)$(id).addEventListener("change",syncPreset);
+ $("terrainVisible").addEventListener("change",()=>{if(!applying){wantsTerrain=$("terrainVisible").checked;syncPreset();}});
+ $("terrainLayer").addEventListener("change",()=>{if(!applying){wantsTerrain=true;change("terrainVisible",true);syncPreset();}});
+ $("gisCoverageToggle").addEventListener("click",()=>setCoverage(!coverageOn));
+ $("gisIncidentFilter").addEventListener("change",renderIncidents);
+ $("gisIncidentsMap").addEventListener("click",()=>{selectReference("incidents");$("gisMapStage").scrollIntoView({block:"start"});});
+ map.on("click",e=>{if($("terrainMode").value!=="inspect")return;window.ParknacrossEnvironment?.inspect(e.latlng);setPoint(e.latlng);});
+ $("envUseCentre").addEventListener("click",()=>setPoint(map.getCenter()));
+ window.addEventListener("parknacross:gis-terrain-ready",()=>{applying=true;change("terrainVisible",wantsTerrain);applying=false;if(selectedPoint)setPoint(selectedPoint);syncPreset();});
+ if(initial){
+  applying=true;
+  $("floodBase").value=initial.base;$("floodBase").dispatchEvent(new Event("change",{bubbles:true}));
+  $("gisIncidentFilter").value=initial.kind;renderIncidents();
+  for(const id of initial.references)change(id,true);
+  change("terrainVisible",wantsTerrain);setCoverage(initial.coverage);
+  if(initial.point){const ll=L.latLng(initial.point.lat,initial.point.lng);window.ParknacrossEnvironment?.inspect(ll);setPoint(ll);}
+  applying=false;syncPreset();
+ }
+ if(location.hash==="#gisCoverageDetails")$("gisCoverageDetails").open=true;
+ layerExplanation();
+}
+document.addEventListener("DOMContentLoaded",()=>{
+ photoTools();
+ renderIncidents();
+ $("gisRiverQuick").addEventListener("click",()=>{$("floodRiverHeading").closest("details").open=true;$("floodRiverRefresh").click();});
+ $("gisTrendsQuick").addEventListener("click",()=>{$("gisTrendDetails").open=true;$("envDailyLoad").click();$("gisTrendDetails").scrollIntoView({block:"start"});});
+});
+window.ParknacrossExplorer={prepare,attach,consumeInitialView,incidentLayer,parseShare,shareUrl,validManifest,events,grids};
+})();
