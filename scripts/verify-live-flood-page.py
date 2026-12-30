@@ -12,6 +12,44 @@ BASE = "https://parknacrossweather.ie/flood.html"
 OUT = Path("terrain-live-check")
 OUT.mkdir(exist_ok=True)
 
+async def inspect_raster(page, key):
+    """Prove the selected PNG decoded, paints real pixels inside the map, and is not hidden under reference polygons."""
+    await page.wait_for_function(
+        """key => {const e=document.querySelector('#floodMap img[data-terrain-layer="'+key+'"][data-terrain-ready="true"]');
+        return e?.complete && e.naturalWidth>0 && document.querySelector('#terrainRenderStatus').dataset.state==='ready';}""",
+        arg=key, timeout=45000)
+    return await page.evaluate("""async key => {
+      const e=document.querySelector('#floodMap img[data-terrain-layer="'+key+'"][data-terrain-ready="true"]'), map=document.querySelector('#floodMap');
+      const c=document.createElement('canvas');c.width=e.naturalWidth;c.height=e.naturalHeight;
+      const ctx=c.getContext('2d');ctx.drawImage(e,0,0);const data=ctx.getImageData(0,0,c.width,c.height).data;
+      const r=e.getBoundingClientRect(),m=map.getBoundingClientRect(),colors=new Set();let painted=0,visible=0;
+      for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+        const i=(y*c.width+x)*4;if(!data[i+3])continue;painted++;colors.add((data[i]<<16)|(data[i+1]<<8)|data[i+2]);
+        const sx=r.left+(x+.5)*r.width/c.width,sy=r.top+(y+.5)*r.height/c.height;
+        if(sx>=m.left&&sx<m.right&&sy>=m.top&&sy<m.bottom)visible++;
+      }
+      const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
+      const pane=e.closest('.leaflet-pane'),opacity=Number(getComputedStyle(e).opacity),z=Number(getComputedStyle(pane).zIndex);
+      return {painted,visible,colors:colors.size,hash,opacity,paneZ:z,passed:painted>0&&visible>0&&painted===Number(e.dataset.terrainPixels)&&opacity>=.8&&z>400&&getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).display!=='none'};
+    }""",key)
+
+async def covered_outlet(page):
+    """Pick a visible, opaque elevation cell, not a guessed sea or NoData location."""
+    await page.wait_for_function("""() => {let e=document.querySelector('#floodMap img[data-terrain-layer="elevation"][data-terrain-ready="true"]');return e?.complete&&e.naturalWidth>0;}""",timeout=45000)
+    pt = await page.evaluate("""() => {
+      const e=document.querySelector('#floodMap img[data-terrain-layer="elevation"][data-terrain-ready="true"]'),m=document.querySelector('#floodMap').getBoundingClientRect(),r=e.getBoundingClientRect();
+      let c=document.createElement('canvas');c.width=e.naturalWidth;c.height=e.naturalHeight;let ctx=c.getContext('2d');ctx.drawImage(e,0,0);let a=ctx.getImageData(0,0,c.width,c.height).data;
+      let best=null,dist=Infinity;
+      for(let y=1;y<c.height-1;y++)for(let x=1;x<c.width-1;x++){let i=(y*c.width+x)*4;if(a[i+3]<255||a[i-1]<255||a[i+7]<255)continue;
+        let sx=r.left+(x+.5)*r.width/c.width-m.left,sy=r.top+(y+.5)*r.height/c.height-m.top;
+        if(sx<32||sy<32||sx>m.width-32||sy>m.height-32)continue;
+        let d=(sx-m.width/2)**2+(sy-m.height/2)**2;if(d<dist){dist=d;best={x:sx,y:sy};}
+      }
+      return best;
+    }""")
+    if pt is None: raise RuntimeError("No visible covered elevation outlet found")
+    return pt
+
 async def main():
     report = {}
     async with async_playwright() as p:
@@ -170,6 +208,7 @@ async def main():
                 # Confirm both published grids and all five views; a DOM image
                 # alone is not proof of actual successful raster rendering.
                 record["terrain_checks"] = {}
+                record["catchment_render_checks"] = {}
                 try:
                     await page.locator("#terrainPublishedDetails > summary").click()
                     for grid, resolution in (("20m",20),("5m",5),("5m-north",5),("5m-south",5)):
@@ -185,16 +224,18 @@ async def main():
                                 timeout=75000)
                             record["five_m_reload_passed"] = True
                             # Browser-level research tool check on a verified grid.
+                            await page.locator("#terrainLayer").select_option("elevation")
+                            await inspect_raster(page,"elevation")
                             await page.locator("#terrainMode").select_option("profile")
                             m=page.locator("#floodMap")
-                            box=await m.bounding_box()
-                            center={"x":box["width"]/2,"y":box["height"]/2}
+                            center=await covered_outlet(page)
                             await m.click(position=center)
                             await m.click(position={"x":center["x"]-25,"y":center["y"]})
                             profile=await page.locator("#terrainProfileNote").inner_text()
                             record["profile_check"] = "samples covered" in profile
-                            await page.locator("#terrainMode").select_option("catchment")
-                            await m.click(position=center)
+                            await page.locator("#terrainLayer").select_option("catchment")
+                            await page.wait_for_function("""() => document.querySelector("#terrainRenderStatus").dataset.state==="prompt" && document.querySelector("#terrainMode").value==="catchment" """,timeout=45000)
+                            await m.click(position=await covered_outlet(page))
                             await page.wait_for_function("() => !document.querySelector('#terrainCatchmentStatus').textContent.startsWith('Calculating')",timeout=30000)
                             record["catchment_check"] = " ha · " in await page.locator("#terrainCatchmentStatus").inner_text()
                             if record["catchment_check"]:
@@ -206,10 +247,28 @@ async def main():
                             await page.locator("#terrainMode").select_option("inspect")
                         for value in ("elevation","slope","depression","accumulation","concurrence","drainage"):
                             await page.locator("#terrainLayer").select_option(value,timeout=10000)
-                            await page.wait_for_function(
-                                """() => [...document.querySelectorAll('#floodMap img.leaflet-image-layer')].some(i=>i.complete&&i.naturalWidth>0)""",timeout=10000)
+                            image=await inspect_raster(page,value)
                             legend=await page.locator("#terrainLegend").inner_text()
-                            record["terrain_checks"][grid+"_"+value]={"legend":legend,"passed":bool(legend and "No valid cells" not in legend and "No numerical terrain" not in legend and "overlay hidden" not in legend and "No cells meet" not in legend)}
+                            record["terrain_checks"][grid+"_"+value]={"legend":legend,**image,"passed":bool(image["passed"] and legend and "No valid cells" not in legend and "No numerical terrain" not in legend and "overlay hidden" not in legend and "No cells meet" not in legend)}
+                            if name=="mobile" and grid=="20m":
+                                await page.locator("#floodMap").screenshot(path=str(OUT/("mobile-"+value+".png")),timeout=15000)
+                        signatures={record["terrain_checks"][grid+"_"+v]["hash"] for v in ("elevation","slope","depression","accumulation","concurrence","drainage")}
+                        if len(signatures)!=6:raise RuntimeError("Identical terrain layer pixel fingerprints: "+grid)
+                        # Select directly from Layer, not just via Advanced GIS tools.
+                        await page.locator("#terrainLayer").select_option("elevation")
+                        await inspect_raster(page,"elevation")
+                        await page.locator("#terrainLayer").select_option("catchment")
+                        if await page.locator("#terrainMode").input_value()!="catchment":raise RuntimeError("Catchment mode not activated by Layer")
+                        if grid!="5m":
+                            await page.wait_for_function("""() => document.querySelector("#terrainRenderStatus").dataset.state==="prompt" """,timeout=45000)
+                            await page.locator("#floodMap").click(position=await covered_outlet(page))
+                        result=await inspect_raster(page,"catchment")
+                        record["catchment_render_checks"][grid]=result
+                        if name=="mobile" and grid=="20m":
+                            await page.locator("#floodMap").screenshot(path=str(OUT/"mobile-catchment.png"),timeout=15000)
+                        await page.locator("#terrainLayer").select_option("elevation")
+                        await inspect_raster(page,"elevation")
+                        if await page.locator("#terrainMode").input_value()!="inspect":raise RuntimeError("Catchment mode not exited on layer change")
                     await page.locator("#terrainPublishedGrid").select_option("20m")
                     await page.wait_for_function(
                         """() => document.querySelector('#terrainPublishedStatus').textContent.includes('· 20 m grid') &&
@@ -276,7 +335,7 @@ async def main():
                                         not record["horizontal_overflow"] and not errors and
                                         record["title"] == "North Wexford Environmental Explorer" and record["no_file_imports"] and record["map_first"] and record["primary_controls_visible"] and
                                         record["advanced_collapsed"] and record["extra_rain_collapsed"] and len(record["explorer_controls"]) == 14 and all(record["explorer_controls"].values()) and
-                                        record.get("five_m_reload_passed",False) and record.get("profile_check",False) and record.get("catchment_check",False) and record.get("raster_export_check",False) and len(record["terrain_checks"]) == 24 and all(c.get("passed") for c in record["terrain_checks"].values()) and
+                                        record.get("five_m_reload_passed",False) and record.get("profile_check",False) and record.get("catchment_check",False) and record.get("raster_export_check",False) and len(record["terrain_checks"]) == 24 and all(c.get("passed") for c in record["terrain_checks"].values()) and len(record["catchment_render_checks"]) == 4 and all(c.get("passed") for c in record["catchment_render_checks"].values()) and
                                         all(c.get("passed") for c in record.get("environment_checks", {}).values()) and record.get("field_map_centre_check", True) and record.get("encrypted_restore_check",True) and
                                         all(c.get("passed") for c in record.get("layer_checks", {}).values()) and
                                         record.get("topographic_check", {"passed": True}).get("passed") and

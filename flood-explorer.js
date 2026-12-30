@@ -54,7 +54,7 @@ function parseShare(search){
  const area=validKey(p.get("area"),[...grids.map(g=>g.key),"none"])?p.get("area"):"20m";
  const layer=validKey(p.get("layer"),layers)&&p.get("layer")!=="catchment"?p.get("layer"):"elevation";
  const setting=(key,allowed,dflt)=>allowed.includes(p.get(key))?p.get(key):dflt;
- const opacity=p.has("opacity")&&/^\d+$/.test(p.get("opacity"))&&Number(p.get("opacity"))>=0&&Number(p.get("opacity"))<=100?Number(p.get("opacity")):65;
+ const opacity=p.has("opacity")&&/^\d+$/.test(p.get("opacity"))&&Number(p.get("opacity"))>=10&&Number(p.get("opacity"))<=100?Number(p.get("opacity")):85;
  const thresholds={slope:setting("slope",["1","2","5"],"2"),depth:setting("depth",[".05",".1",".25"],".1"),area:setting("minarea",["2000","10000","50000"],"10000")};
  const base=p.get("base")==="terrain"?"terrain":"street";
  const references=[...new Set((p.get("refs")||"").split(",").filter(v=>referenceIds.includes(v)))];

@@ -88,7 +88,9 @@ const invalidSettings=parseShare('?lat=52.64&lng=-6.23&z=15&slope=999&depth=-1&m
 assert.equal(invalidSettings.thresholds.slope,'2');
 assert.equal(invalidSettings.thresholds.depth,'.1');
 assert.equal(invalidSettings.thresholds.area,'10000');
-assert.equal(invalidSettings.opacity,65);
+assert.equal(invalidSettings.opacity,85);
+assert.equal(parseShare('?lat=52.64&lng=-6.23&z=15&opacity=10').opacity,10);
+assert.equal(parseShare('?lat=52.64&lng=-6.23&z=15&opacity=0').opacity,85);
 assert.equal(invalidSettings.landYear,'2024');
 assert.equal(context.window.ParknacrossEnvironment.classLabel('112',''),'112 · Discontinuous urban fabric');
 assert.match(html,/id="envLandYear"/);
