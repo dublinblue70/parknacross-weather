@@ -87,13 +87,13 @@ const invalid=parse("Date,Value,Quality\n2026/11/13 14:30:00,1.50,0\n2026/11/13 
 assert.equal(invalid.status,"unavailable");
 assert.equal(invalid.water_level_m,null);
 
-async function render(result,throwError=false){
+async function render(result,throwError=false,cache=null){
   const nodes=new Map();
   const document={
     addEventListener(type,handler){if(type==="DOMContentLoaded")this.ready=handler;},
     getElementById(id){if(!nodes.has(id))nodes.set(id,{textContent:"",innerHTML:"",href:""});return nodes.get(id);}
   };
-  const ctx={document,window:{PARKNACROSS_CONFIG:{apiBase:"https://worker.example"}},
+  const ctx={document,window:{PARKNACROSS_CONFIG:{apiBase:"https://worker.example"},ParknacrossGISContext:cache?{cachedGauge:async station=>{assert.equal(station,"11061");return cache;}}:undefined},
     fetch:async url=>{
       assert.match(url,/\/marine\/cahore-water-level$/);
       if(throwError)throw Error("upstream unavailable");
@@ -121,3 +121,12 @@ assert.doesNotMatch(uiStale.get("cahoreWaterLevel").textContent,/1\.61/);
 const uiOffline=await render({},true);
 assert.equal(uiOffline.get("cahoreWaterLevel").textContent,"Unavailable");
 console.log("PASS: Cahore gauge API, staff-gauge datum, freshness, trend, mobile assets and UI fallbacks.");
+
+const cached=await render({},true,{checked:Date.now(),rows:[{t:Date.now()-90*60000,v:1.55},{t:Date.now()-15*60000,v:1.70}]});
+assert.equal(cached.get("cahoreWaterLevel").textContent,"1.70 m (cached)");
+assert.match(cached.get("cahoreWaterUpdated").textContent,/scheduled cache checked/);
+assert.match(cached.get("cahoreWaterChart").innerHTML,/Gaps left blank/);
+assert.match(cached.get("cahoreWaterChart").innerHTML,/<path d="M[\d.]+ [\d.]+ M[\d.]+ [\d.]+"/);
+const expired=await render({},true,{checked:Date.now(),rows:[{t:Date.now()-120*60000,v:1.55}]});
+assert.equal(expired.get("cahoreWaterLevel").textContent,"Unavailable");
+console.log("PASS: cached Cahore fallback, stale rejection and gaps left blank.");

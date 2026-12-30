@@ -292,7 +292,7 @@ async function loadRiver(){
  }
  }finally{renderRiver();button.disabled=false;riverBusy=false;}
 }
-window.ParknacrossGISContext={warningScope,boleanyLatest,boleanyRows,gaugeCacheRows};
+window.ParknacrossGISContext={warningScope,boleanyLatest,boleanyRows,gaugeCacheRows,cachedGauge};
 document.addEventListener("DOMContentLoaded",()=>{
  mapping();warnings();loadCachedRiver();
  $("floodExtraRain")?.addEventListener("toggle",()=>{if($("floodExtraRain").open)archive();});
