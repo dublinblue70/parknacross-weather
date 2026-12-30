@@ -141,3 +141,41 @@ test('radar frame controls and satellite fallback behave in touch browser',async
  await noOverflow(page,'radar and satellite');
  await page.screenshot({path:info.outputPath('radar-and-satellite-phone.png'),fullPage:true});
 });
+
+test('History records and comparison links are distinct readable touch targets',async({page})=>{
+ await mockWeather(page);
+ await page.setViewportSize({width:320,height:900});
+ await page.goto('/history.html');
+ const section=page.locator('#historyRecordsLink'),links=section.locator('.report-link');
+ await expect(links).toHaveCount(2);
+ await expect(links.nth(0)).toHaveAttribute('href','records.html');
+ await expect(links.nth(1)).toHaveAttribute('href','graphs.html#dateComparison');
+ await setScaledFont(page);
+ for(const width of [320,390,1024]){
+  await page.setViewportSize({width,height:900});
+  const metrics=await section.evaluate(el=>{
+   const grid=el.querySelector('.report-links');
+   const rect=node=>{const {x,y,width,height,bottom,right}=node.getBoundingClientRect();return {x,y,width,height,bottom,right}};
+   return {grid:rect(grid),links:[...grid.querySelectorAll('.report-link')].map(link=>({
+    ...rect(link),title:rect(link.querySelector('strong')),description:rect(link.querySelector('span')),
+    decoration:getComputedStyle(link).textDecorationLine,overflow:link.scrollWidth>link.clientWidth+1
+   }))};
+  });
+  const [first,second]=metrics.links;
+  for(const item of metrics.links){
+   expect(item.height).toBeGreaterThanOrEqual(44);
+   expect(item.description.y).toBeGreaterThan(item.title.bottom);
+   expect(item.right).toBeLessThanOrEqual(metrics.grid.right+1);
+   expect(item.overflow).toBe(false);
+   expect(item.decoration).toBe('none');
+  }
+  if(width<=640){
+   expect(second.y).toBeGreaterThan(first.bottom);
+   expect(first.x).toBeCloseTo(second.x,0);
+  }else{
+   expect(second.x).toBeGreaterThan(first.right);
+   expect(first.y).toBeCloseTo(second.y,0);
+  }
+  expect(metrics.grid.right).toBeLessThanOrEqual(width+1);
+ }
+});

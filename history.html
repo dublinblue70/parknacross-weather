@@ -23,6 +23,11 @@
       .heatmap-range-controls button{padding:8px 13px;min-height:40px;border:1px solid rgba(174,210,232,.25);border-radius:9px;background:transparent;color:var(--text);font:inherit;cursor:pointer}
       .heatmap-range-controls button[aria-pressed="true"]{background:rgba(123,215,239,.15);border-color:rgba(123,215,239,.65);color:#b3eefe}
       .heatmap-range-controls button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+      #historyRecordsLink .report-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      #historyRecordsLink .report-link{display:flex;flex-direction:column;justify-content:center;gap:5px;min-width:0;min-height:44px;box-sizing:border-box;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.018);color:inherit;text-decoration:none;overflow-wrap:anywhere}
+      #historyRecordsLink .report-link strong{line-height:1.35}
+      #historyRecordsLink .report-link span{color:var(--muted);font-size:.84rem;line-height:1.45}
+      @media(max-width:640px){#historyRecordsLink .report-links{grid-template-columns:minmax(0,1fr)}}
     </style>
     <title>
       Ardamine Weather History | Rainfall &amp; Records, North Wexford
