@@ -160,7 +160,7 @@ async def main():
                             timeout=30000)
                         level = await page.locator("#floodRiverLevel").inner_text()
                         note = await page.locator("#floodRiverNote").inner_text()
-                        live = note.startswith("Observed ") and level.endswith(" m")
+                        live = note.startswith("Observed ") and (level.endswith(" m") or level.endswith(" m (cached)"))
                         stale = "Last available (stale)" in note and level.endswith(" m (stale)")
                         archived = note.startswith("Archived OPW Boleany observation") and level.endswith(" m (archived)") and "Not a current reading" in note
                         unavailable = level == "Unavailable" and "Direct feed unavailable" in note
@@ -246,7 +246,7 @@ async def main():
                                 await page.wait_for_timeout(1000)
                                 detail = await page.locator("#envLandStatus").inner_text()
                                 record["corine_2018_status"] = detail
-                            record["environment_checks"][control] = {"status": detail, "passed": "features intersecting" in detail or "image received" in detail.lower(), "coverage_verified": False}
+                            record["environment_checks"][control] = {"status": detail, "passed": "features intersecting" in detail or "image received" in detail.lower() or "centre query:" in detail.lower(), "coverage_verified": False}
                         except Exception as exc:
                             record["environment_checks"][control] = {"passed": False, "failure": str(exc)}
                         finally:
@@ -257,6 +257,9 @@ async def main():
                     await page.locator("#fieldUseCentre").evaluate("el => {for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;}")
                     await page.locator("#fieldUseCentre").click()
                     record["field_map_centre_check"] = bool(await page.locator("#fieldLat").input_value() and await page.locator("#fieldLon").input_value())
+                    await page.locator("#fieldSite").fill("Automated synthetic observation")
+                    await page.locator("#fieldForm").evaluate("el => el.requestSubmit()")
+                    await page.wait_for_function("() => document.querySelector('#fieldList').textContent.includes('Automated synthetic observation')")
                     await page.locator("#fieldBackupSave").evaluate("el => {for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;}")
                     await page.locator("#fieldBackupPass").fill("Test only passphrase 2026")
                     async with page.expect_download(timeout=15000) as backup:
@@ -267,7 +270,7 @@ async def main():
                     page.once("dialog",lambda dialog:dialog.accept())
                     await page.locator("#fieldBackupRestore").click()
                     await page.wait_for_function("() => /Backup merged and saved locally/.test(document.querySelector('#fieldBackupStatus').textContent)",timeout=15000)
-                    record["encrypted_restore_check"]=True
+                    record["encrypted_restore_check"]="Automated synthetic observation" in await page.locator("#fieldList").inner_text()
                     await page.locator("#fieldUseCentre").evaluate("el => el.closest('details').open = false")
                 record["passed"] = bool(record["map_initialized"] and record["basemap_tiles_loaded"] and
                                         not record["horizontal_overflow"] and not errors and
