@@ -6,7 +6,12 @@ const gsi="https://gsi.geodata.gov.ie/server/rest/services/Groundwater/";
 const recharge=gsi+"IE_GSI_Groundwater_Recharge_40K_IE26_ITM/FeatureServer/1/query";
 const permeability=gsi+"IE_GSI_Subsoil_Permeability_40K_IE26_ITM/FeatureServer/0/query";
 const epa="https://gis.epa.ie/geoserver/EPA/wms",clc="EPA:LAND_CLC18Rev";
-const extent=[-6.30,52.58,-6.20,52.66];
+// Keep ArcGIS requests bounded; follow the viewed area, including Gorey and Cahore.
+function extentFor(lat,lng){
+ const cx=Math.round(lng*50)/50,cy=Math.round(lat*50)/50;
+ const box=[cx-.05,cy-.04,cx+.05,cy+.04].map(v=>Number(v.toFixed(5)));
+ return box.every(Number.isFinite)&&cx>=-6.65&&cx<=-5.95&&cy>=52.35&&cy<=52.95?box:null;
+}
 const gsiAttr='Contains Irish Public Sector Data (Geological Survey Ireland) licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
 const soilAttr=gsiAttr+" · soil drainage input: Teagasc";
 const epaAttr='CORINE 2018 revised: EPA / EEA / Copernicus Land Monitoring Service · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>';
@@ -45,24 +50,31 @@ const settings=[
 ];
 async function toggleVector(s){
  const check=$(s.id);
- if(!check.checked){if(s.layer)map.removeLayer(s.layer);set(s.status,"Off");return;}
- if(s.layer){s.layer.addTo(map);set(s.status,s.label);return;}
- if(s.pending)return;
- s.pending=true;set(s.status,"Requesting official features…");
+ const token=(s.token||0)+1;s.token=token;
+ if(!check.checked){if(s.layer)map.removeLayer(s.layer);s.pending=false;set(s.status,"Off");return;}
+ const c=map.getCenter(),extent=extentFor(c.lat,c.lng);
+ if(!extent){if(s.layer)map.removeLayer(s.layer);set(s.status,"Outside the North Wexford query area. Use official source or return to a locality.");return;}
+ const key=extent.join(",");
+ if(s.layer&&s.key===key){s.layer.addTo(map);set(s.status,s.label);return;}
+ if(s.layer)map.removeLayer(s.layer);s.layer=null;
+ s.pending=true;s.key=key;set(s.status,"Requesting official features for the viewed locality…");
  try{
- const data=await json(s.url,arcParams(extent.join(","),"esriGeometryEnvelope",s.field,true));
- if(!data.features.length){check.checked=false;set(s.status,"No mapped features returned for pilot area.");return;}
+ const data=await json(s.url,arcParams(key,"esriGeometryEnvelope",s.field,true));
+ if(s.token!==token||!check.checked)return;
+ if(!data.features.length){set(s.status,"No mapped features returned for this search area. This is not a classification of the ground.");return;}
  if(data.features.some(f=>!f.geometry||!["Polygon","MultiPolygon"].includes(f.geometry.type)))throw Error("Unexpected geometry");
  s.layer=L.geoJSON(data,{style:f=>({color:s.color(f.properties?.[s.field]),fillColor:s.color(f.properties?.[s.field]),weight:1,opacity:.85,fillOpacity:.42}),attribution:s.attr,interactive:true,onEachFeature:(f,l)=>{
  const n=document.createElement("span");n.textContent=s.name+": "+label(f.properties?.[s.field])+" · indicative 1:40,000 mapping";
  l.bindPopup(n);
  }});
- s.label=data.features.length+" features intersecting the pilot · source scale 1:40,000";
+ const bounds=L.latLngBounds([extent[1],extent[0]],[extent[3],extent[2]]);
+ s.label=data.features.length+" features intersecting the dashed query area · scale 1:40,000. Outside outline not checked.";
+ L.rectangle(bounds,{color:"#f5d490",weight:1,dashArray:"5 5",fill:false,interactive:false}).addTo(s.layer);
  window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:s.id==="envSoil"?"Soil":"Perm",ok:true}}));
  if(check.checked){s.layer.addTo(map);set(s.status,s.label);}
  else set(s.status,"Off");
- }catch(e){window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:s.id==="envSoil"?"Soil":"Perm",ok:false}}));if(check.checked){check.checked=false;set(s.status,"Unavailable or incomplete: "+e.message+". See official source.");}else set(s.status,"Off");}
- finally{s.pending=false;}
+ }catch(e){if(s.token===token){window.dispatchEvent(new CustomEvent("parknacross:gis-retrieval",{detail:{dataset:s.id==="envSoil"?"Soil":"Perm",ok:false}}));if(check.checked)set(s.status,"Unavailable or incomplete: "+e.message+". Zoom to another locality or use a point check / official source.");else set(s.status,"Off");}}
+ finally{if(s.token===token)s.pending=false;}
 }
 function selectPoint(ll){
  selected=ll;
@@ -126,6 +138,11 @@ async function compare(){
 function attach(m){
  if(map)return;map=m;
  for(const s of settings)$(s.id).addEventListener("change",()=>toggleVector(s));
+ let moveTimer;
+ map.on("moveend",()=>{clearTimeout(moveTimer);moveTimer=setTimeout(()=>{
+  const c=map.getCenter(),key=extentFor(c.lat,c.lng)?.join(",");
+  for(const s of settings)if($(s.id).checked&&key!==s.key)toggleVector(s);
+ },450);});
  const land=L.tileLayer.wms(epa,{layers:clc,format:"image/png",transparent:true,version:"1.1.1",opacity:.5,zIndex:5,attribution:epaAttr,maxZoom:17});
  let landError=false;
  land.on("loading",()=>{landError=false;set("envLandStatus","Loading official map…");});
@@ -140,5 +157,5 @@ function attach(m){
  $("envCompare").addEventListener("click",compare);
  window.ParknacrossField?.attach(map);
 }
-window.ParknacrossEnvironment={attach,inspect:ll=>{if(map)selectPoint(ll);}};
+window.ParknacrossEnvironment={attach,extentFor,inspect:ll=>{if(map)selectPoint(ll);}};
 })();

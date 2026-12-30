@@ -57,6 +57,12 @@ let archiveBusy=false,archiveLast=0;
  set("flood30Note",result.count===30?"30 calendar days · includes today":result.count?"Partial archive · "+result.count+"/30 days":"Daily archive unavailable");
  }finally{archiveBusy=false;}
 }
+// Met Éireann's published FIPS county table defines EI30 as Wexford.
+const countyWarningSource="https://www.met.ie/Open_Data/json/warning_EI30.json";
+const bulletinWarningSource="https://www.met.ie/warnings-today.html";
+function warningScope(data){
+ return data?.county==="Wexford"&&(data.source===countyWarningSource||data.source===bulletinWarningSource);
+}
 let warnBusy=false,warnLast=0;
 async function warnings(){
  if(document.hidden||warnBusy||Date.now()-warnLast<300000)return;warnBusy=true;warnLast=Date.now();
@@ -68,11 +74,11 @@ async function warnings(){
      try{data=await window.ParknacrossWarnings.fetchOfficial(c.signal);}finally{clearTimeout(timer);}
    }
    const t=Date.parse(data.checked_at||"");
-   if(data.county!=="Wexford"||!Array.isArray(data.warnings)||!Number.isFinite(t)||Date.now()-t>15*60000||t>Date.now()+90000)throw Error("Unverified bulletin");
+   if(!warningScope(data)||!Array.isArray(data.warnings)||!Number.isFinite(t)||Date.now()-t>15*60000||t>Date.now()+90000)throw Error("Unverified bulletin");
    if(data.warnings.some(w=>!w||typeof w!=="object"))throw Error("Invalid warning");
    const items=window.ParknacrossWarnings.select(data.warnings);
    list.replaceChildren();
-   set("floodWarningStatus",items.length?"Official warnings · checked "+when(t):"No active or upcoming weather warnings reported in the Wexford feed · checked "+when(t));
+   set("floodWarningStatus",items.length?"Official warnings · checked "+when(t): "No active or upcoming weather warnings reported by the Wexford-specific feed · checked "+when(t));
    for(const w of items){
      const card=document.createElement("article");card.dataset.level=w.level;
      const title=document.createElement("strong");title.textContent=window.ParknacrossWarnings.plainText(w.headline||w.type||"Weather warning");
@@ -88,6 +94,7 @@ function mapping(){
  try{
  if(!window.L)throw Error("Leaflet unavailable");
  const map=L.map("floodMap",{scrollWheelZoom:false,minZoom:8,maxZoom:17}).setView([52.62,-6.27],11);
+ L.control.scale({imperial:false,position:"bottomleft"}).addTo(map);
  const osm='<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a>';
  const street=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:osm});
  const topo=L.tileLayer("https://tile.openmaps.fr/opentopomap/{z}/{x}/{y}.png",{maxZoom:17,attribution:'<a href="https://github.com/sletuffe/OpenTopoMap">&copy; OpenTopoMap-R</a> <a href="https://openmaps.fr/donate">Donation</a> '+osm});
@@ -167,12 +174,26 @@ function boleanyRows(csv,now=Date.now()){
  }
  return [...rows.values()].sort((a,b)=>a.t-b.t);
 }
-let riverLastAttempt=0,riverLastRows=[],riverBusy=false,riverError="",riverArchived=null;
+// Official latest-reading fallback. Accept only the exact station and sensor.
+function boleanyLatest(data,now=Date.now()){
+ if(!Array.isArray(data?.features))return [];
+ const rows=[];
+ for(const f of data.features){
+  const p=f?.properties;if(!p||String(p.station_ref).replace(/^0+/,"")!=="11001"||String(p.sensor_ref).padStart(4,"0")!=="0001")continue;
+  const value=String(p.value??"").trim(),raw=String(p.datetime??"").trim();
+  if(!/^[+-]?\d+(?:\.\d+)?$/.test(value))continue;
+  const date=/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.test(raw)?Date.parse(raw):NaN;
+  const parsed=Number.isFinite(date)?(date>=now-86400000&&date<=now+120000&&Number(value)>=-10&&Number(value)<=30?[{t:date,v:Number(value)}]:[]):boleanyRows(raw+","+value,now);
+  rows.push(...parsed);
+ }
+ return [...new Map(rows.map(x=>[x.t,x])).values()].sort((a,b)=>a.t-b.t);
+}
+let riverLastAttempt=0,riverLastRows=[],riverBusy=false,riverError="",riverArchived=null,riverSource="CSV";
 function showRiver(rows,now=Date.now()){
  rows=rows.filter(x=>x.t>=now-86400000&&x.t<=now+120000);
  const last=rows.at(-1),fresh=last&&now-last.t<=90*60000&&last.t<=now+120000;
- set("floodRiverLevel",fresh?last.v.toFixed(2)+" m":"Unavailable");
- set("floodRiverNote",last?(fresh?"Observed ":"Last available (stale) ")+when(last.t)+" Irish time · local staff gauge zero":"No usable recent OPW observation");
+ set("floodRiverLevel",last?last.v.toFixed(2)+" m"+(fresh?"":" (stale)"):"Unavailable");
+ set("floodRiverNote",last?(fresh?"Observed ":"Last available (stale) ")+when(last.t)+" Irish time · local staff gauge zero · "+riverSource:"No usable recent OPW observation");
  const prior=fresh?[...rows].reverse().find(x=>last.t-x.t>=30*60000&&last.t-x.t<=90*60000):null;
  set("floodRiverTrend",prior?last.v-prior.v>=.03?"Rising":last.v-prior.v<=-.03?"Falling":"Little change":"Trend unavailable");
  const chart=$("floodRiverChart");if(!chart)return;chart.replaceChildren();
@@ -197,7 +218,7 @@ async function archivedRiver(){
   const index=await json("index.json");
   const names=(Array.isArray(index.records)?index.records:[]).filter(n=>typeof n==="string"&&/^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse().slice(0,7);
   const items=await Promise.allSettled(names.map(json));
-  return items.filter(x=>x.status==="fulfilled").map(x=>x.value.boleany).filter(g=>g?.status==="observed"&&g.source==="OPW Boleany 11001"&&typeof g.water_level_m==="number"&&Number.isFinite(g.water_level_m)&&g.water_level_m>=-10&&g.water_level_m<=30&&Number.isFinite(Date.parse(g.observed_at))&&Date.parse(g.observed_at)<=Date.now()+120000).sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at))[0]||null;
+  return items.filter(x=>x.status==="fulfilled").map(x=>x.value.boleany).filter(g=>g?.status==="observed"&&["OPW Boleany 11001","OPW Boleany 11001 latest GeoJSON"].includes(g.source)&&typeof g.water_level_m==="number"&&Number.isFinite(g.water_level_m)&&g.water_level_m>=-10&&g.water_level_m<=30&&Number.isFinite(Date.parse(g.observed_at))&&Date.parse(g.observed_at)<=Date.now()+120000).sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at))[0]||null;
  }catch{return null;}finally{clearTimeout(timer);}
 }
 function renderRiver(){
@@ -208,24 +229,44 @@ function renderRiver(){
   set("floodRiverNote","Archived OPW Boleany observation · "+stamp+" Irish time · direct feed unavailable. Not a current reading.");
   set("floodRiverTrend","Live trend unavailable");
   set("floodRiverChart","24-hour live trend unavailable. The daily environment archive contains historical snapshots.");
- }else if(riverError)set("floodRiverNote",riverError);
+ }else if(riverError&&!riverLastRows.length)set("floodRiverNote",riverError);
 }
 async function loadRiver(){
  if(riverBusy)return;
  if(Date.now()-riverLastAttempt<900000){renderRiver();return;}
- riverBusy=true;riverLastAttempt=Date.now();riverError="";riverArchived=null;
- const button=$("floodRiverRefresh"),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ riverBusy=true;riverLastAttempt=Date.now();riverError="";riverArchived=null;riverLastRows=riverLastRows.filter(x=>x.t>=Date.now()-86400000);
+ const button=$("floodRiverRefresh");
  button.disabled=true;set("floodRiverNote","Checking OPW Boleany observations…");
  try{
-   const url="https://waterlevel.ie/data/day/11001_0001.csv?"+Math.floor(Date.now()/900000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);
+ try{
+ const url="https://waterlevel.ie/data/day/11001_0001.csv?"+Math.floor(Date.now()/900000);
    const response=await fetch(url,{cache:"default",signal:controller.signal});
    if(!response.ok)throw Error("Feed unavailable");
    const csv=await response.text();if(csv.length>100000)throw Error("Unexpected data");
-   riverLastRows=boleanyRows(csv);
-   if(!riverLastRows.length)throw Error("No usable recent observations");
- }catch(e){riverLastRows=[];set("floodRiverNote","Direct feed unavailable; checking the public daily archive…");riverArchived=await archivedRiver();riverError="Direct feed unavailable. Open the official OPW station page for readings.";}
- finally{clearTimeout(timer);renderRiver();button.disabled=false;riverBusy=false;}
+   riverLastRows=boleanyRows(csv);riverSource="station CSV";
+ }catch{}finally{clearTimeout(timer);}
+ if(!riverLastRows.length||Date.now()-riverLastRows.at(-1).t>90*60000){
+  const c=new AbortController(),timer=setTimeout(()=>c.abort(),7000);
+  try{
+   const r=await fetch("https://waterlevel.ie/geojson/latest/?"+Math.floor(Date.now()/900000),{signal:c.signal,cache:"default"});
+   if(!r.ok)throw Error("Latest OPW feed unavailable");
+   const body=await r.text();if(body.length>2000000)throw Error("Unexpected size");
+   const latest=boleanyLatest(JSON.parse(body));
+   if(latest.length&&(!riverLastRows.length||latest.at(-1).t>riverLastRows.at(-1).t)){
+    riverLastRows=[...new Map([...riverLastRows,...latest].map(x=>[x.t,x])).values()].sort((a,b)=>a.t-b.t);riverSource="OPW latest GeoJSON";
+   }
+  }catch{}finally{clearTimeout(timer);}
+ }
+ if(!riverLastRows.length||Date.now()-riverLastRows.at(-1).t>90*60000){
+  set("floodRiverNote","Recent feeds unavailable; checking public archive…");
+  const archived=await archivedRiver();
+  if(archived&&(!riverLastRows.length||Date.parse(archived.observed_at)>riverLastRows.at(-1).t))riverArchived=archived;
+  riverError="Direct feed unavailable. Open the official OPW station page for readings.";
+ }
+ }finally{renderRiver();button.disabled=false;riverBusy=false;}
 }
+window.ParknacrossGISContext={warningScope,boleanyLatest,boleanyRows};
 document.addEventListener("DOMContentLoaded",()=>{
  mapping();warnings();
  $("floodExtraRain")?.addEventListener("toggle",()=>{if($("floodExtraRain").open)archive();});

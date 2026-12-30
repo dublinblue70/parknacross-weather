@@ -131,10 +131,11 @@
     if (!floodLink) {
       floodLink = document.createElement("a");
       floodLink.href = "flood.html";
-      floodLink.textContent = "Environmental GIS";
+      floodLink.textContent = "Environmental Explorer";
       floodLink.setAttribute("role", "menuitem");
       menu.appendChild(floodLink);
     }
+    floodLink.textContent = "Environmental Explorer";
     if (location.pathname.endsWith("/flood.html") || location.pathname.endsWith("/environmental-gis-project.html")) {
       floodLink.classList.add("active");
       floodLink.setAttribute("aria-current", "page");

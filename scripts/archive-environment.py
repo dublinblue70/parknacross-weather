@@ -99,14 +99,17 @@ def warning(d, now):
     t=stamp(d.get("checked_at")) if isinstance(d,dict) else None
     if not t or not -90<=(now-t).total_seconds()<=900 or d.get("county")!="Wexford" or not isinstance(d.get("warnings"),list):
         return {"status":"unavailable"}
-    # This Worker response is a county-labelled feed, not independently
-    # county-filtered. Preserve the source and do not infer local all-clear.
+    # EI30 is the documented Wexford FIPS county feed. Keep source and scope
+    # explicit; unknown sources must not imply a local all-clear.
+    source=d.get("source")
+    if source not in ("https://www.met.ie/Open_Data/json/warning_EI30.json","https://www.met.ie/warnings-today.html"):
+        return {"status":"unavailable","reason":"Unverified warning source"}
     items=[]
     for w in d["warnings"][:50]:
         if not isinstance(w,dict):continue
         items.append({k:str(w.get(k) or "")[:300] for k in ("type","level","onset","expires","headline")})
     return {"status":"feed_observed","checked_at":t.isoformat(),"items":items,
-            "scope":"Worker warning feed labelled Wexford; geographic applicability not independently verified"}
+            "source":source,"scope":"Wexford-specific EI30 county feed" if "warning_EI30" in source else "Official bulletin filtered for Wexford/Leinster/nationwide"}
 
 def build_record(now, daily, rain, cahore, river, warnings, daily_source=None):
     today=now.astimezone(DUBLIN).date()
@@ -134,6 +137,29 @@ def build_record(now, daily, rain, cahore, river, warnings, daily_source=None):
             "rain_events":events[:20],"event_filter":"total >= 10 mm or peak rate >= 10 mm/h; research only; overlapping 2-day windows; not exhaustive",
             "cahore":gauge(cahore,now),"boleany":boleany(river,now),"warnings":warning(warnings,now),
             "limitations":"Once-daily snapshot. Gauge values have different timestamps and datums; not event peaks. Rainfall totals are provisional and gaps may exist. No verified flooding inferred."}
+
+def merge_missing(old,new):
+    """Preserve first successful values, including their actual observation times.
+    A later same-day gauge observation is a recovery, not an earlier sample.
+    """
+    if old.get("station_day")!=new.get("station_day"):return old
+    if old.get("daily_status")!="observed" and new.get("daily_status")=="observed":
+        for key in ("daily_rain_mm","daily_status","daily_source"):old[key]=new[key]
+        old["rainfall_recovered_at"]=new["sampled_at"]
+    if old.get("antecedent_7_completed_days_mm") is None and new.get("antecedent_7_completed_days_mm") is not None:
+        for key in ("antecedent_7_completed_days_mm","antecedent_days_with_data"):old[key]=new[key]
+        old["rainfall_recovered_at"]=new["sampled_at"]
+    for key in ("cahore","boleany","warnings"):
+        success="feed_observed" if key=="warnings" else "observed"
+        if (old.get(key) or {}).get("status")!=success and (new.get(key) or {}).get("status")==success:
+            old[key]={**new[key],"recovered_at":new["sampled_at"]}
+    if old.get("rain_events_status")!="available" and new.get("rain_events_status")=="available":
+        old["rain_events_status"]="available";old["rain_events"]=new["rain_events"]
+        old["rain_events_recovered_at"]=new["sampled_at"]
+    return old
+
+def complete(record):
+    return record.get("daily_status")=="observed" and record.get("antecedent_days_with_data")==7 and record.get("rain_events_status")=="available" and all((record.get(k) or {}).get("status")=="observed" for k in ("cahore","boleany")) and (record.get("warnings") or {}).get("status")=="feed_observed"
 
 def main():
     parser=argparse.ArgumentParser()
@@ -164,8 +190,9 @@ def main():
                 old["daily_source"]=source
                 path.write_text(json.dumps(old,indent=2,allow_nan=False)+"\n")
         return
-    if dest.exists():
-        print("Today's record already exists; no repeated polling.")
+    old=json.loads(dest.read_text()) if dest.exists() else None
+    if old and complete(old):
+        print("Today's snapshot is complete; no repeated polling.")
         return
     urls=[(API+"/rain-events?days=2",True),
           (API+"/marine/cahore-water-level",True),
@@ -178,10 +205,11 @@ def main():
     if record["boleany"]["status"]!="observed":
         fallback=read("https://waterlevel.ie/geojson/latest/?"+str(int(now.timestamp())//900))
         record["boleany"]=boleany_geo(fallback,now) or record["boleany"]
+    if old:record=merge_missing(old,record)
     OUT.mkdir(exist_ok=True)
     dest.write_text(json.dumps(record,indent=2,allow_nan=False)+"\n",encoding="utf-8")
     index=sorted((p.name for p in OUT.glob("????-??-??.json")),reverse=True)
     (OUT/"index.json").write_text(json.dumps({"version":1,"records":index},indent=2)+"\n",encoding="utf-8")
-    print("Recorded public environmental snapshot",date)
+    print("Recorded public environmental snapshot",date,"complete:",complete(record))
 
 if __name__=="__main__":main()

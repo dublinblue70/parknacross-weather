@@ -180,10 +180,10 @@ async function importBackup(){
  const newObs=[...new Map([...a,...observations].map(x=>[x.observation_id,x])).values()],newSnapshots=[...new Map([...b,...snapshots].map(x=>[x.id,x])).values()];
  if(newObs.length>500||newSnapshots.length>500)throw Error("Merged record limit exceeded");
  if(!confirm("Merge these private records into this device? Existing local records with the same IDs are kept."))return;
- observations=newObs;snapshots=newSnapshots;const ok=store(fieldKey,observations)&&store(eventKey,snapshots);renderField();renderSnapshots();
- set("fieldBackupStatus",ok?"Backup merged and saved locally. Re-export to update the private central backup.":"Merged for this session; storage unavailable. Export now.");
+ observations=newObs;snapshots=newSnapshots;const fieldOK=store(fieldKey,observations),eventOK=store(eventKey,snapshots),ok=fieldOK&&eventOK;renderField();renderSnapshots();
+ set("fieldBackupStatus",ok?"Backup merged and saved locally. Re-export to update the private central backup.":"Merged in memory; one or both local stores could not be saved. Export now.");
  }catch(e){set("fieldBackupStatus","Unable to import. Check the passphrase, backup format and record limits.");}
- finally{$("fieldBackupPass").value="";}
+ finally{$("fieldBackupPass").value="";$("fieldBackupFile").value="";}
 }
 function attach(m){
  if(map)return;map=m;points=L.layerGroup();observations=read(fieldKey).map(cleanObservation).filter(Boolean);snapshots=read(eventKey).map(cleanSnapshot).filter(Boolean);

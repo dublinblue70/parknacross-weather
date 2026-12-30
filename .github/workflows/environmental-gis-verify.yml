@@ -13,6 +13,9 @@ on:
       - 'flood-public-archive.js'
       - 'flood-context.js'
       - 'flood-terrain-tools.js'
+      - 'flood-terrain-worker.js'
+      - 'scripts/archive-environment.py'
+      - 'scripts/test-environment-archive.py'
       - 'flood-environment.js'
       - 'terrain/manifest*.json'
       - 'tests/environmental-explorer.test.mjs'
@@ -34,6 +37,7 @@ jobs:
         with:
           node-version: "22"
       - run: node tests/environmental-explorer.test.mjs
+      - run: python scripts/test-environment-archive.py
       - run: python -m pip install playwright==1.56.0
       - run: python -m playwright install --with-deps chromium
       - run: python scripts/verify-live-flood-page.py

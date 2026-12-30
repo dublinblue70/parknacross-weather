@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 const read=n=>fs.readFileSync(new URL('../'+n,import.meta.url));
 const html=read('flood.html').toString(),project=read('environmental-gis-project.html').toString();
 const context={window:{},document:{addEventListener(){}},URL,URLSearchParams,Intl,Date};
-for(const n of ['flood-explorer.js','flood-public-archive.js'])vm.runInNewContext(read(n).toString(),context);
+for(const n of ['flood-explorer.js','flood-public-archive.js','flood-context.js','flood-environment.js'])vm.runInNewContext(read(n).toString(),context);
 const {parseShare,shareUrl,validManifest,events,grids}=context.window.ParknacrossExplorer;
 const s=parseShare('?lat=52.64&lng=-6.23&z=15&area=5m-north&layer=slope&base=terrain&refs=envSoil,floodHistory,fieldMapShow,private&q=secret&point=52.641,-6.23&terrain=0&coverage=1&events=erosion');
 assert.equal(s.area,'5m-north');assert.equal(s.layer,'slope');assert.equal(s.terrain,false);assert.equal(s.coverage,true);assert.equal(s.zoom,15);assert.equal(s.point.lat,52.641);assert.deepEqual([...s.references],['envSoil','floodHistory']);
@@ -20,7 +20,21 @@ for(const id of ['gisMapStage','gisFullscreen','gisShare','gisReference','gisRef
 assert.match(html,/site-polish\.css\?v=/);
 assert.equal((html.match(/data-gis-place="/g)||[]).length,6);
 assert.match(html,/id="gisPhotoComparison"/);
-assert.equal((html.match(/<input type="file"/g)||[]).length,2,'Only private local photo comparisons may use file inputs');
+assert.match(html,/id="fieldBackupFile"/);
+assert.match(html,/id="gisIncludePoint" type="checkbox"/);
+assert.doesNotMatch(html,/id="gisIncludePoint"[^>]*checked/);
+assert.equal(parseShare('?lat=52.6761&lng=-6.2928&z=14&area=none').terrain,false);
+const {places}=context.window.ParknacrossExplorer;
+assert.equal(places.gorey.area,'none');assert.equal(places.cahore.area,'none');assert.equal(places.courtown.area,'5m-north');assert.equal(places.ardamine.area,'5m');
+const {warningScope,boleanyLatest}=context.window.ParknacrossGISContext;
+assert.equal(warningScope({county:'Wexford',source:'https://www.met.ie/Open_Data/json/warning_EI30.json'}),true);
+assert.equal(warningScope({county:'Wexford',source:'https://www.met.ie/Open_Data/json/warning_IRELAND.json'}),false);
+const now=Date.parse('2026-12-30T12:00:00Z');
+const features=[{properties:{station_ref:'11001',sensor_ref:'0001',datetime:'2026-12-30 11:45:00',value:'0.56'}},{properties:{station_ref:'11061',sensor_ref:'0001',datetime:'2026-12-30 11:50:00',value:'2.0'}},{properties:{station_ref:'11001',sensor_ref:'0002',datetime:'2026-12-30 11:50:00',value:'3.0'}}];
+assert.equal(boleanyLatest({features},now).length,1);assert.equal(boleanyLatest({features},now)[0].v,.56);
+const {extentFor}=context.window.ParknacrossEnvironment;for(const p of [places.gorey,places.cahore]){const e=extentFor(p.lat,p.lng);assert.ok(e[0]<p.lng&&e[2]>p.lng&&e[1]<p.lat&&e[3]>p.lat);}
+assert.equal(extentFor(45,0),null);
+assert.equal((html.match(/<input\b[^>]*type="file"/g)||[]).length,3,'Only local photos and encrypted survey backups may use file inputs');
 assert.doesNotMatch(html,/class="terrain-workbench"[^>]*\bopen\b/);
 assert.match(project,/Courtown north/);assert.match(project,/Poulshone south/);
 assert.equal(new Set(events.map(e=>e.id)).size,events.length);
@@ -36,7 +50,7 @@ assert.deepEqual([...series(rows,days,'cahore')].map(x=>x.value),[null,1.5,null]
 assert.deepEqual([...series(rows,days,'boleany')].map(x=>x.value),[null,.5,null]);
 const review=JSON.parse(read('terrain-extension-review.json'));
 for(const g of grids){
- const m=JSON.parse(read('terrain/'+g.file));assert.ok(validManifest(m),g.file);
+ const m=JSON.parse(read('terrain/'+g.file));assert.ok(validManifest(m),g.file);assert.equal(m.footprint_wgs84.length,5);assert.deepEqual(m.footprint_wgs84[0],m.footprint_wgs84[4]);assert.ok(m.footprint_wgs84.every(([x,y])=>x>=m.bbox_wgs84[0]&&x<=m.bbox_wgs84[2]&&y>=m.bbox_wgs84[1]&&y<=m.bbox_wgs84[3]));
  if(!['5m-north','5m-south'].includes(g.key))continue;
  const expected=review.tiles[g.key==='5m-north'?'courtown-north':'poulshone-south'];
  assert.equal(m.layers.elevation.sha256,expected.elevation_sha256);
@@ -56,3 +70,9 @@ for(const g of grids){
  assert.equal(count,m.valid_cells);
 }
 console.log('PASS: Explorer controls, confirmed source records, share privacy/roundtrip, date-aligned archive gaps, and both reviewed extension packages.');
+const workerContext={self:{postMessage:r=>workerContext.result=r},importScripts:()=>vm.runInContext(read('flood-terrain-core.js').toString(),workerContext),Float64Array,Float32Array,Int32Array,Uint8Array,Math,Number,Array};
+vm.createContext(workerContext);
+vm.runInContext(read('flood-terrain-worker.js').toString(),workerContext);
+workerContext.self.onmessage({data:{id:1,source:{w:3,h:3,x:715000,y:658000,dx:5,dy:5,z:Float64Array.from([9,8,7,8,7,6,7,6,5])},outlet:8}});
+assert.equal(workerContext.result.id,1);assert.ok(workerContext.result.catchment.area>0);
+console.log('PASS: background routing worker computes upstream cells');

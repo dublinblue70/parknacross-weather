@@ -17,9 +17,9 @@
   "grid_coverage_fraction": 0.7453993055555556,
   "attribution": "Contains Irish Public Sector Data (Geological Survey Ireland & the Office of Public Works) licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) licence.",
   "bbox_wgs84": [
-    -6.254617894765869,
-    52.612144045498674,
-    -6.218321559279065,
+    -6.25461789476587,
+    52.6121440454987,
+    -6.21832155927907,
     52.6342326120291
   ],
   "sources": [
@@ -99,5 +99,27 @@
       "sha256": "47d5c4ae94c08193d62da6b226138bfef85ed9650ae4ce263e9edc6e0c3d6723",
       "bytes": 921600
     }
-  }
+  },
+  "footprint_wgs84": [
+    [
+      -6.25375974302916,
+      52.6342326120291
+    ],
+    [
+      -6.21832155927907,
+      52.633704876564
+    ],
+    [
+      -6.21919710412016,
+      52.6121440454987
+    ],
+    [
+      -6.25461789476587,
+      52.6126713720238
+    ],
+    [
+      -6.25375974302916,
+      52.6342326120291
+    ]
+  ]
 }

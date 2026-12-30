@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -25,11 +26,13 @@ async def main():
                 response = await page.goto(BASE, wait_until="domcontentloaded", timeout=45000)
                 if name == "desktop" and os.environ.get("GITHUB_EVENT_NAME") == "push":
                     # The site is served by a separate Pages workflow; allow deployment to finish.
-                    for attempt in range(12):
-                        if await page.locator("#gisMapStage").count():
+                    expected=re.search(r'flood-explorer\.js\?v=([^"\s]+)',Path("flood.html").read_text()).group(1)
+                    for attempt in range(18):
+                        if await page.locator('script[src="flood-explorer.js?v='+expected+'"]').count():
                             break
                         await page.wait_for_timeout(10000)
-                        response = await page.reload(wait_until="domcontentloaded", timeout=45000)
+                        response = await page.goto(BASE+"?verify="+str(attempt),wait_until="domcontentloaded", timeout=45000)
+                    if not await page.locator('script[src="flood-explorer.js?v='+expected+'"]').count():raise RuntimeError("New release marker not yet served")
                 record["http_status"] = response.status if response else None
                 if not response or response.status != 200:
                     raise RuntimeError("Live page HTTP unavailable")
@@ -49,18 +52,23 @@ async def main():
                 record["horizontal_overflow"] = await page.evaluate(
                     "() => document.documentElement.scrollWidth > window.innerWidth + 2")
                 record["title"] = await page.locator("h1").inner_text()
-                record["no_file_imports"] = await page.locator('main input[type="file"]:not(#gisPhotoA):not(#gisPhotoB)').count() == 0
+                record["no_file_imports"] = await page.locator('main input[type="file"]:not(#gisPhotoA):not(#gisPhotoB):not(#fieldBackupFile)').count() == 0
                 record["map_first"] = await page.locator("#floodMap").evaluate("el => Boolean(el.compareDocumentPosition(document.getElementById('floodObsHeading')) & Node.DOCUMENT_POSITION_FOLLOWING)")
                 record["primary_controls_visible"] = all([await page.locator("#"+key).is_visible() for key in ("terrainPublishedGrid","terrainLayer","floodBase")])
                 record["advanced_collapsed"] = not await page.locator("#terrainPublishedDetails").evaluate("el => el.open")
                 record["extra_rain_collapsed"] = not await page.locator("#floodExtraRain").evaluate("el => el.open")
                 record["explorer_controls"] = {}
                 try:
+                    await page.locator('[data-gis-place="gorey"]').click()
+                    record["explorer_controls"]["outside_coverage"] = await page.locator("#terrainPublishedGrid").input_value()=="none" and "outside published numerical terrain" in await page.locator("#gisMapFeedback").inner_text()
                     await page.locator('[data-gis-place="courtown"]').click()
+                    await page.wait_for_function("() => window.ParknacrossTerrain?.active()?.choice==='5m-north' && !document.querySelector('#terrainPublishedLoad').disabled",timeout=75000)
+                    record["explorer_controls"]["auto_grid"] = await page.locator("#terrainPublishedGrid").input_value()=="5m-north"
                     record["explorer_controls"]["locality"] = await page.locator('[data-gis-place="courtown"]').get_attribute("aria-pressed") == "true"
                     await page.locator("#gisFullscreen").click()
                     await page.wait_for_function("() => document.querySelector('#gisMapStage').classList.contains('is-fullscreen') && document.querySelector('.gis-fullscreen-dialog')?.open")
                     record["explorer_controls"]["fullscreen"] = await page.locator("#gisMapStage").evaluate("el => { const r=el.getBoundingClientRect();return Math.abs(r.x)<=2 && Math.abs(r.y)<=2 && r.width >= innerWidth - 2 && r.height >= innerHeight - 2; }")
+                    record["explorer_controls"]["fullscreen_info"] = await page.locator("#gisCompactLegendText").is_visible() and await page.locator("#gisCompactPoint").is_visible() and await page.locator(".leaflet-control-scale").is_visible()
                     await page.keyboard.press("Escape")
                     record["explorer_controls"]["escape"] = not await page.locator("#gisMapStage").evaluate("el => el.classList.contains('is-fullscreen')")
                     await page.locator("#envUseCentre").click()
@@ -76,7 +84,7 @@ async def main():
                     await page.locator("#gisMapReset").click()
                     await page.locator("#gisShare").click()
                     await page.wait_for_function("() => document.querySelector('#gisMapFeedback').textContent.includes('Map link copied') || !document.querySelector('#gisShareFallback').hidden")
-                    record["explorer_controls"]["share"] = True
+                    record["explorer_controls"]["share"] = "Selected point excluded" in await page.locator("#gisMapFeedback").inner_text()
                     await page.locator("#gisPhotoComparison > summary").click()
                     # Use a valid small image produced directly by the browser instead of any user photo.
                     png = base64.b64decode(await page.evaluate("""() => {let c=document.createElement('canvas');c.width=2;c.height=2;c.getContext('2d').fillRect(0,0,2,2);return c.toDataURL('image/png').split(',')[1]}"""))
@@ -153,9 +161,10 @@ async def main():
                         level = await page.locator("#floodRiverLevel").inner_text()
                         note = await page.locator("#floodRiverNote").inner_text()
                         live = note.startswith("Observed ") and level.endswith(" m")
+                        stale = "Last available (stale)" in note and level.endswith(" m (stale)")
                         archived = note.startswith("Archived OPW Boleany observation") and level.endswith(" m (archived)") and "Not a current reading" in note
                         unavailable = level == "Unavailable" and "Direct feed unavailable" in note
-                        record["boleany_check"] = {"level": level, "note": note, "live_observation_available": live, "archive_fallback_available": archived, "passed": live or archived or unavailable}
+                        record["boleany_check"] = {"level": level, "note": note, "live_observation_available": live, "archive_fallback_available": archived, "passed": live or archived or unavailable or stale}
                     except Exception as exc:
                         record["boleany_check"] = {"passed": False, "failure": str(exc)}
                 # Confirm both published grids and all five views; a DOM image
@@ -175,6 +184,26 @@ async def main():
                                 """() => document.querySelector('#terrainPublishedStatus').textContent.includes('5 m Parknacross loaded') && !document.querySelector('#terrainPublishedLoad').disabled""",
                                 timeout=75000)
                             record["five_m_reload_passed"] = True
+                            # Browser-level research tool check on a verified grid.
+                            await page.locator("#terrainMode").select_option("profile")
+                            m=page.locator("#floodMap")
+                            box=await m.bounding_box()
+                            center={"x":box["width"]/2,"y":box["height"]/2}
+                            await m.click(position=center)
+                            await m.click(position={"x":center["x"]-25,"y":center["y"]})
+                            profile=await page.locator("#terrainProfileNote").inner_text()
+                            record["profile_check"] = "samples covered" in profile
+                            await page.locator("#terrainMode").select_option("catchment")
+                            await m.click(position=center)
+                            await page.wait_for_function("() => !document.querySelector('#terrainCatchmentStatus').textContent.startsWith('Calculating')",timeout=30000)
+                            record["catchment_check"] = " ha · " in await page.locator("#terrainCatchmentStatus").inner_text()
+                            if record["catchment_check"]:
+                                async with page.expect_download(timeout=10000) as d:
+                                    await page.locator("#terrainDownloadRaster").click()
+                                download=await d.value
+                                record["raster_export_check"] = "catchment" in download.suggested_filename and download.suggested_filename.endswith(".asc")
+                            else:record["raster_export_check"]=False
+                            await page.locator("#terrainMode").select_option("inspect")
                         for value in ("elevation","slope","depression","accumulation","concurrence","drainage"):
                             await page.locator("#terrainLayer").select_option(value,timeout=10000)
                             await page.wait_for_function(
@@ -186,6 +215,13 @@ async def main():
                         """() => document.querySelector('#terrainPublishedStatus').textContent.includes('· 20 m grid') &&
                         !document.querySelector('#terrainPublishedLoad').disabled""",timeout=75000)
                     await page.locator("#terrainLayer").select_option("elevation")
+                    # Evaluate narrower / intermediate widths without repeating expensive source retrieval.
+                    for width in (320,768):
+                        await page.set_viewport_size({"width":width,"height":844})
+                        await page.wait_for_timeout(250)
+                        if await page.evaluate("() => document.documentElement.scrollWidth > innerWidth+2"):
+                            raise RuntimeError("Horizontal overflow at "+str(width)+" px")
+                    await page.set_viewport_size(viewport)
                     await page.locator("#terrainPublishedDetails > summary").click()
                 except Exception as exc:
                     record["terrain_checks"]["failure"]={"passed":False,"error":str(exc)}
@@ -211,13 +247,24 @@ async def main():
                     await page.locator("#fieldUseCentre").evaluate("el => {for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;}")
                     await page.locator("#fieldUseCentre").click()
                     record["field_map_centre_check"] = bool(await page.locator("#fieldLat").input_value() and await page.locator("#fieldLon").input_value())
+                    await page.locator("#fieldBackupSave").evaluate("el => {for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;}")
+                    await page.locator("#fieldBackupPass").fill("Test only passphrase 2026")
+                    async with page.expect_download(timeout=15000) as backup:
+                        await page.locator("#fieldBackupSave").click()
+                    download=await backup.value
+                    await page.locator("#fieldBackupFile").set_input_files(await download.path())
+                    await page.locator("#fieldBackupPass").fill("Test only passphrase 2026")
+                    page.once("dialog",lambda dialog:dialog.accept())
+                    await page.locator("#fieldBackupRestore").click()
+                    await page.wait_for_function("() => /Backup merged and saved locally/.test(document.querySelector('#fieldBackupStatus').textContent)",timeout=15000)
+                    record["encrypted_restore_check"]=True
                     await page.locator("#fieldUseCentre").evaluate("el => el.closest('details').open = false")
                 record["passed"] = bool(record["map_initialized"] and record["basemap_tiles_loaded"] and
                                         not record["horizontal_overflow"] and not errors and
                                         record["title"] == "North Wexford Environmental Explorer" and record["no_file_imports"] and record["map_first"] and record["primary_controls_visible"] and
-                                        record["advanced_collapsed"] and record["extra_rain_collapsed"] and len(record["explorer_controls"]) == 11 and all(record["explorer_controls"].values()) and
-                                        record.get("five_m_reload_passed",False) and len(record["terrain_checks"]) == 24 and all(c.get("passed") for c in record["terrain_checks"].values()) and
-                                        all(c.get("passed") for c in record.get("environment_checks", {}).values()) and record.get("field_map_centre_check", True) and
+                                        record["advanced_collapsed"] and record["extra_rain_collapsed"] and len(record["explorer_controls"]) == 14 and all(record["explorer_controls"].values()) and
+                                        record.get("five_m_reload_passed",False) and record.get("profile_check",False) and record.get("catchment_check",False) and record.get("raster_export_check",False) and len(record["terrain_checks"]) == 24 and all(c.get("passed") for c in record["terrain_checks"].values()) and
+                                        all(c.get("passed") for c in record.get("environment_checks", {}).values()) and record.get("field_map_centre_check", True) and record.get("encrypted_restore_check",True) and
                                         all(c.get("passed") for c in record.get("layer_checks", {}).values()) and
                                         record.get("topographic_check", {"passed": True}).get("passed") and
                                         record.get("boleany_check", {"passed": True}).get("passed"))

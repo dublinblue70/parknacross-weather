@@ -41,13 +41,14 @@ function svgNode(tag,attrs={},text){const e=document.createElementNS("http://www
 function chart(title,data,unit,bars,color){
  const card=node("article");card.className="gis-trend-chart";card.append(node("h3",title));
  const points=data.filter(d=>validNum(d.value));if(!points.length){card.append(node("p","No observed values in this period."));return card;}
- const w=340,h=184,m={l:42,r:12,t:12,b:34},pw=w-m.l-m.r,ph=h-m.t-m.b;
+ const w=340,h=184,m={l:42,r:12,t:23,b:34},pw=w-m.l-m.r,ph=h-m.t-m.b;
  const low=bars?0:Math.min(...points.map(d=>d.value)),high=Math.max(...points.map(d=>d.value));
  const pad=bars?Math.max(.5,high*.08):Math.max(.02,(high-low)*.12);
  const min=bars?0:low-pad,max=high+pad;
  const y=v=>m.t+ph*(1-(v-min)/(max-min||1));
  const step=pw/data.length,x=i=>m.l+(i+.5)*step;
  const svg=svgNode("svg",{viewBox:"0 0 "+w+" "+h,role:"img","aria-label":title+" in "+unit+", "+points.length+" observed days of "+data.length+". Missing days are blank. See the table for exact values."});
+ svg.append(svgNode("text",{x:m.l,y:12,fill:"currentColor","font-size":10},unit));
  for(let i=0;i<3;i++){const value=min+(max-min)*i/2,yy=y(value);svg.append(svgNode("line",{x1:m.l,x2:w-m.r,y1:yy,y2:yy,stroke:"#587382","stroke-opacity":.38}),svgNode("text",{x:m.l-5,y:yy+4,"text-anchor":"end",fill:"currentColor","font-size":10},value.toFixed(bars?1:2)));}
  let previous=null;
  for(let i=0;i<data.length;i++){
@@ -73,7 +74,7 @@ function render(){
  const row=node("tr");
  const events=Array.isArray(d.rain_events)?d.rain_events.filter(x=>validNum(x.total_mm)&&validNum(x.peak_rate_mm_h)&&validNum(x.duration_minutes)):null;
  const details=events?events.map(e=>when(e.start_at)+": "+e.total_mm+" mm / "+e.peak_rate_mm_h+" mm/h / "+e.duration_minutes+" min"+(e.active?" (active)":"")).join("; "):"Unavailable";
- for(const v of [when(d.sampled_at),(d.station_day||"Unknown")+" · "+num(d.daily_status==="observed"?d.daily_rain_mm:null),num(d.antecedent_7_completed_days_mm)+(d.antecedent_days_with_data===7?"":" · coverage not complete"),gauge(d.cahore)+(d.cahore?.observed_at?" · "+when(d.cahore.observed_at):""),gauge(d.boleany)+(d.boleany?.observed_at?" · "+when(d.boleany.observed_at):""),d.rain_events_status==="available"?(details||"None meeting filter"):"Unavailable",d.warnings?.status==="feed_observed"?(d.warnings.items?.length||0)+" feed entries · applicability unverified":"Unavailable"])row.append(node("td",v));
+ for(const v of [when(d.sampled_at),(d.station_day||"Unknown")+" · "+num(d.daily_status==="observed"?d.daily_rain_mm:null),num(d.antecedent_7_completed_days_mm)+(d.antecedent_days_with_data===7?"":" · coverage not complete"),gauge(d.cahore)+(d.cahore?.observed_at?" · "+when(d.cahore.observed_at):""),gauge(d.boleany)+(d.boleany?.observed_at?" · "+when(d.boleany.observed_at):""),d.rain_events_status==="available"?(details||"None meeting filter"):"Unavailable",d.warnings?.status==="feed_observed"?(d.warnings.items?.length||0)+" feed entries · "+(d.warnings.scope||"historical scope unverified"):"Unavailable"])row.append(node("td",v));
  body.append(row);
  }
  wrap.append(t);box.append(wrap);
@@ -99,7 +100,12 @@ async function load(){
  }
  records=result.filter(x=>x.status==="fulfilled").map(x=>x.value).sort((a,b)=>b.sampled_at.localeCompare(a.sampled_at));
  loadedAt=Date.now();loadedRange=range;
- render();$("envDailyStatus").textContent=records.length+"/"+range+" daily snapshots loaded · "+expectedDays[0]+" to "+last+" (latest published record). Each gauge has its own observation time; not event peaks or a continuous record.";
+ render();
+ const today=localDay(Date.now()),age=Math.round((Date.parse(today+"T12:00:00Z")-Date.parse(last+"T12:00:00Z"))/86400000);
+ const latest=records[0]?.sampled_at;
+ $("envDailyStatus").textContent=records.length+"/"+range+" daily snapshots loaded · "+expectedDays[0]+" to "+last+(age>1?" · archive delayed "+age+" days":age===1?" · latest snapshot yesterday":" · latest snapshot today")+(latest?" · last loaded "+when(latest):"")+". Rainfall uses completed Irish calendar days; gauge charts use observation dates. Missing days stay blank.";
+ const totals=["rain","cahore","boleany"].map((key,i)=>series(records,key==="rain"?expectedDays.map(d=>shift(d,-1)):expectedDays,key).filter(x=>validNum(x.value)).length);
+ $("envDailyStatus").textContent+=" Coverage: rainfall "+totals[0]+"/"+range+", Cahore "+totals[1]+"/"+range+", Boleany "+totals[2]+"/"+range+".";
  }catch(e){records=[];expectedDays=[];render();$("envDailyStatus").textContent="Public archive unavailable; existing station archive remains available.";}
  finally{busy=false;$("envDailyLoad").disabled=false;$("envDailyRange").disabled=false;$("envDailyExport").disabled=!records.length;}
 }

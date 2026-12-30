@@ -2,6 +2,8 @@ name: Daily environmental archive
 on:
   schedule:
     - cron: '17 7 * * *'
+    - cron: '17 12 * * *'
+    - cron: '17 18 * * *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -15,7 +17,7 @@ concurrency:
 jobs:
   collect:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
