@@ -22,15 +22,16 @@ async def inspect_raster(page, key):
       const e=document.querySelector('#floodMap img[data-terrain-layer="'+key+'"][data-terrain-ready="true"]'), map=document.querySelector('#floodMap');
       const c=document.createElement('canvas');c.width=e.naturalWidth;c.height=e.naturalHeight;
       const ctx=c.getContext('2d');ctx.drawImage(e,0,0);const data=ctx.getImageData(0,0,c.width,c.height).data;
-      const r=e.getBoundingClientRect(),m=map.getBoundingClientRect(),colors=new Set();let painted=0,visible=0;
+      const r=e.getBoundingClientRect(),m=map.getBoundingClientRect(),colors=new Set();let painted=0,visible=0,xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
       for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
         const i=(y*c.width+x)*4;if(!data[i+3])continue;painted++;colors.add((data[i]<<16)|(data[i+1]<<8)|data[i+2]);
         const sx=r.left+(x+.5)*r.width/c.width,sy=r.top+(y+.5)*r.height/c.height;
-        if(sx>=m.left&&sx<m.right&&sy>=m.top&&sy<m.bottom)visible++;
+        if(sx>=m.left&&sx<m.right&&sy>=m.top&&sy<m.bottom){visible++;xmin=Math.min(xmin,sx);xmax=Math.max(xmax,sx);ymin=Math.min(ymin,sy);ymax=Math.max(ymax,sy);}
       }
+      const screenSpan=visible?Math.max(xmax-xmin+r.width/c.width,ymax-ymin+r.height/c.height):0;
       const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('');
       const pane=e.closest('.leaflet-pane'),opacity=Number(getComputedStyle(e).opacity),z=Number(getComputedStyle(pane).zIndex);
-      return {painted,visible,colors:colors.size,hash,opacity,paneZ:z,passed:painted>0&&visible>0&&painted===Number(e.dataset.terrainPixels)&&opacity>=.8&&z>400&&getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).display!=='none'};
+      return {painted,visible,screenSpan,colors:colors.size,hash,opacity,paneZ:z,passed:painted>0&&visible>0&&painted===Number(e.dataset.terrainPixels)&&opacity>=.8&&z>400&&getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).display!=='none'};
     }""",key)
 
 async def covered_outlet(page):
@@ -263,6 +264,8 @@ async def main():
                             await page.wait_for_function("""() => document.querySelector("#terrainRenderStatus").dataset.state==="prompt" """,timeout=45000)
                             await page.locator("#floodMap").click(position=await covered_outlet(page))
                         result=await inspect_raster(page,"catchment")
+                        result["zoom_button"] = await page.locator("#terrainZoom").inner_text()
+                        result["passed"] = result["passed"] and result["screenSpan"]>=4 and result["zoom_button"]=="Zoom to catchment"
                         record["catchment_render_checks"][grid]=result
                         if name=="mobile" and grid=="20m":
                             await page.locator("#floodMap").screenshot(path=str(OUT/"mobile-catchment.png"),timeout=15000)

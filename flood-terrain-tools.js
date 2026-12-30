@@ -6,7 +6,7 @@ const core=window.ParknacrossTerrainCore;
 const ITM="+proj=tmerc +lat_0=53.5 +lon_0=-8 +k=0.99982 +x_0=600000 +y_0=750000 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs";
 const coverage="https://gsi.geodata.gov.ie/server/rest/services/Lidar/IE_GSI_LiDAR_Coverage_OPW_IE26_ITM/FeatureServer/3/query";
 let map,grid,analysis,overlay,profileLine,first,mode="inspect",request=0,loaded=false,projection,publishedController,activePublishedChoice=null,activeKey=null,activeMetadata=null,renderLookup=null,catchment=null,routing=null,routingWorker=null,routingGrid=null,routingSequence=0;
-let lazyState=null,renderToken=0,renderedKey=null,renderMessage="",outletMarker=null,catchmentOutlet=null;
+let lazyState=null,renderToken=0,renderedKey=null,renderMessage="",outletMarker=null,catchmentOutlet=null,catchmentBounds=null,catchmentView=null;
 const layerNames={elevation:"Ground elevation",slope:"Slope",depression:"Terrain depressions",accumulation:"Flow accumulation",drainage:"Drainage pathways",concurrence:"Combined terrain indicators",catchment:"Upstream catchment"};
 const publishedStatus=s=>{set("terrainPublishedStatus",s);set("terrainPublishedFeedback",s);};
 const fmt=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):"No data";
@@ -18,11 +18,24 @@ function viewportFraction(bounds){
 }
 function updateViewportStatus(){
  const n=$("terrainRenderStatus");if(!n)return;
- const visible=loaded&&$("terrainVisible").checked;
- n.textContent=renderMessage+(visible&&grid?.dataBounds&&n.dataset.state==="ready"&&viewportFraction(grid.dataBounds)<.03?" · Terrain outside or very small in this view. Select Zoom to terrain.":"");
+ const visible=loaded&&$("terrainVisible").checked,focused=$("terrainLayer").value==="catchment"&&catchmentBounds,bounds=focused||grid?.dataBounds;
+ if($("terrainZoom"))$("terrainZoom").textContent=focused?"Zoom to catchment":"Zoom to terrain";
+ n.textContent=renderMessage+(visible&&bounds&&n.dataset.state==="ready"&&viewportFraction(bounds)<.03?" · "+(focused?"Catchment":"Terrain")+" outside or very small in this view. Use the zoom button.":"");
 }
 function renderStatus(message,state="ready"){renderMessage=message;const n=$("terrainRenderStatus");if(n){n.dataset.state=state;updateViewportStatus();}}
-function zoomTerrain(){if(loaded&&grid?.dataBounds){map.fitBounds(grid.dataBounds,{maxZoom:16,padding:[18,18],animate:false});updateViewportStatus();}}
+function zoomTerrain(){
+ if(!loaded||!grid?.dataBounds)return;
+ const focus=$("terrainLayer").value==="catchment"&&catchmentBounds;
+ if(focus&&!catchmentView)catchmentView={center:map.getCenter(),zoom:map.getZoom()};
+ map.fitBounds(focus||grid.dataBounds,{maxZoom:focus?17:16,padding:focus?[42,42]:[18,18],animate:false});updateViewportStatus();
+}
+function restoreCatchmentView(){if(catchmentView){const v=catchmentView;catchmentView=null;map.setView(v.center,v.zoom,{animate:false});}}
+function upstreamBounds(g,mask){
+ let minCol=g.w,minRow=g.h,maxCol=-1,maxRow=-1;
+ for(let i=0;i<mask.length;i++)if(Number.isFinite(mask[i])){const col=i%g.w,row=Math.floor(i/g.w);minCol=Math.min(minCol,col);maxCol=Math.max(maxCol,col);minRow=Math.min(minRow,row);maxRow=Math.max(maxRow,row);}
+ if(maxCol<0)return null;
+ return L.latLngBounds([[g.x+minCol*g.dx,g.y-minRow*g.dy],[g.x+(maxCol+1)*g.dx,g.y-minRow*g.dy],[g.x+minCol*g.dx,g.y-(maxRow+1)*g.dy],[g.x+(maxCol+1)*g.dx,g.y-(maxRow+1)*g.dy]].map(p=>toLL(...p)));
+}
 function removeOverlay(){if(overlay)overlay.remove();overlay=null;renderedKey=null;if(outletMarker)outletMarker.remove();outletMarker=null;}
 function setMode(next){mode=next;$("terrainMode").value=next;clearProfile();if(next==="catchment")set("terrainCatchmentStatus","Tap a covered terrain cell on the map to estimate its in-grid upstream area.");}
 function transformer(){return projection||(projection=window.proj4("EPSG:4326",ITM));}
@@ -30,7 +43,7 @@ function toXY(ll){return transformer().forward([ll.lng,ll.lat]);}
 function toLL(x,y){const [lon,lat]=transformer().inverse([x,y]);return L.latLng(lat,lon);}
 function clearProfile(){first=null;if(profileLine)profileLine.remove();profileLine=null;$("terrainProfileChart").replaceChildren();set("terrainProfileNote","Choose profile mode and click two map points.");}
 function clear(){
- lazyState?.controller.abort();lazyState=null;renderToken++;catchmentOutlet=null;
+ lazyState?.controller.abort();lazyState=null;renderToken++;catchmentOutlet=null;catchmentBounds=null;catchmentView=null;
  routingWorker?.terminate();routingWorker=null;routingGrid=null;routingSequence++;
  grid=null;analysis=null;loaded=false;activePublishedChoice=null;activeKey=null;activeMetadata=null;renderLookup=null;catchment=null;routing=null;window.dispatchEvent(new CustomEvent("parknacross:gis-catchment",{detail:null}));set("terrainCatchmentStatus","Select an outlet on the map after loading terrain.");removeOverlay();clearProfile();
  for(const id of ["terrainLayer","terrainOpacity","terrainMode","terrainVisible"])$(id).disabled=true;
@@ -252,7 +265,7 @@ function draw(){
  image.on("load",ready);image.on("error",()=>{if(overlay===image){removeOverlay();$("terrainDownloadRaster").disabled=true;renderStatus("Unable to display "+layerNames[key]+". Reload terrain.","error");}});image.addTo(map);
  renderStatus("Rendering "+layerNames[key]+"…","loading");
  if(image.getElement()?.complete&&image.getElement().naturalWidth)ready();
- if(key==="catchment"&&catchmentOutlet)outletMarker=L.circleMarker(catchmentOutlet,{pane:"terrainAnnotations",radius:5,color:"#fff",weight:2,fillColor:"#172b37",fillOpacity:1,interactive:false}).addTo(map);
+ if(key==="catchment"&&catchmentOutlet)outletMarker=L.circleMarker(catchmentOutlet,{pane:"terrainAnnotations",radius:6,color:"#fff",weight:2,fillColor:"#dd7e18",fillOpacity:1,interactive:false}).addTo(map);
 
  const units=key==="slope"?"°":(key==="accumulation"||key==="drainage")?" m²":key==="concurrence"?" criteria":" m";
  set("terrainLegend",key==="catchment"?"Estimated upstream area draining to the selected cell, within the loaded grid only.":key==="drainage"?"Potential drainage concentration · cells with contributing area ≥ "+Number($("terrainAreaMin").value).toLocaleString("en-IE")+" m². Common logarithmic colour scale 0–1,000,000 m²; higher values use the end colour. Not observed channels or flood extent.":key==="concurrence"?"0–3 selected terrain indicators met · not risk categories; transparent = missing input. Thresholds are adjustable research choices, not validated flood thresholds.":fmt(min)+units+" to "+fmt(max)+units+(key==="accumulation"?" · logarithmic colour scale; contributing area inside the loaded grid only":key==="depression"?" · filled minus original terrain; not flood depth":" · linear colour scale")+". Transparent cells are missing data.");
@@ -355,8 +368,9 @@ function attach(m){
  $("terrainLayer").addEventListener("change",()=>{
   const key=$("terrainLayer").value;
   if(key==="catchment"){if(mode!=="catchment")setMode("catchment");}
-  else if(mode==="catchment"){routingSequence++;setMode("inspect");}
+  else {restoreCatchmentView();if(mode==="catchment"){routingSequence++;setMode("inspect");}}
   if(loaded&&viewportFraction(grid.dataBounds)<.20)zoomTerrain();
+  if(key==="catchment"&&catchmentBounds&&viewportFraction(catchmentBounds)<.04)zoomTerrain();
   draw();
  });
  $("terrainVisible").addEventListener("change",draw);
@@ -365,7 +379,7 @@ function attach(m){
  $("terrainMode").addEventListener("change",()=>{
   const next=$("terrainMode").value;setMode(next);
   if(next==="catchment"){$("terrainLayer").value="catchment";$("terrainLayer").dispatchEvent(new Event("change",{bubbles:true}));}
-  else if(next==="profile"&&$("terrainLayer").value==="catchment"){$("terrainLayer").value="elevation";draw();}
+  else if(next==="profile"&&$("terrainLayer").value==="catchment"){$("terrainLayer").value="elevation";restoreCatchmentView();draw();}
  });
  map.on("click",e=>{if(!loaded)return;const p=toXY(e.latlng);
  if(mode==="catchment"){
@@ -374,9 +388,11 @@ function attach(m){
  set("terrainCatchmentStatus","Calculating experimental upstream area…");renderStatus("Calculating upstream catchment…","loading");
  const token=++routingSequence;
  computeUpstream(g,row*g.w+col,token).then(result=>{if(grid!==g||mode!=="catchment"||token!==routingSequence)return;
-  catchment=result;catchmentOutlet=toLL(g.x+(col+.5)*g.dx,g.y-(row+.5)*g.dy);
+  catchment=result;catchmentOutlet=toLL(g.x+(col+.5)*g.dx,g.y-(row+.5)*g.dy);catchmentBounds=upstreamBounds(g,catchment.mask);
   window.dispatchEvent(new CustomEvent("parknacross:gis-catchment",{detail:{area:catchment.area,boundary:catchment.boundary}}));
-  $("terrainLayer").value="catchment";$("terrainVisible").checked=true;draw();
+  $("terrainLayer").value="catchment";$("terrainVisible").checked=true;
+  if(catchmentBounds&&viewportFraction(catchmentBounds)<.04)zoomTerrain();
+  draw();
   set("terrainCatchmentStatus",fmt(catchment.area/10000,2)+" ha · "+catchment.cells.toLocaleString("en-IE")+" cells · "+(catchment.boundary?"Touches grid edge or NoData; upstream coverage may be incomplete.":"No contact detected by this routing algorithm; upstream coverage is not established.")+" Recomputed terrain routing; not a surveyed catchment or flood model.");
  }).catch(e=>{if(grid===g&&token===routingSequence){set("terrainCatchmentStatus",e.message||"Unable to calculate upstream area.");renderStatus("Unable to calculate upstream catchment. Try another covered cell.","error");}});
  return;}
