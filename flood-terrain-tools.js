@@ -182,7 +182,7 @@ function draw(){
   }
   renderLookup={g,w,h,indices};
  }
- const scaleRanges={elevation:[-5,150],slope:[0,45],depression:[0,2],accumulation:[0,1000000],drainage:[0,1000000],concurrence:[0,3],catchment:[0,1]};
+ const scaleRanges={elevation:[-5,80],slope:[0,45],depression:[0,2],accumulation:[0,1000000],drainage:[0,1000000],concurrence:[0,3],catchment:[0,1]};
  const [lo,hi]=scaleRanges[key];
  const log=key==="accumulation"||key==="drainage";
  const norm=v=>log?Math.log1p(Math.max(0,v))/Math.log1p(hi):(v-lo)/(hi-lo);

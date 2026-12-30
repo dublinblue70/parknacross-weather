@@ -116,7 +116,7 @@ function selectReference(value){
 }
 function place(key){
  const v=places[key];if(!v)return;
- map.setView([v.lat,v.lng],v.zoom);
+ map.setView([v.lat,v.lng],v.zoom,{animate:false});
  const select=$("terrainPublishedGrid"),wasNone=select.value==="none";
  if(v.area==="none"){wantsTerrain=false;select.value="none";preserveNext=true;select.dispatchEvent(new Event("change",{bubbles:true}));feedback(v.label+": outside published numerical terrain. Official reference layers are available.");}
  else{if(wasNone||$("gisReference").value==="terrain"||$("gisReference").value==="street"){wantsTerrain=true;}if(select.value!==v.area){select.value=v.area;preserveNext=true;select.dispatchEvent(new Event("change",{bubbles:true}));}else if(wantsTerrain)change("terrainVisible",true);feedback("");}
@@ -214,7 +214,7 @@ function openFull(on){
   fullscreenDialog.addEventListener("cancel",e=>{e.preventDefault();openFull(false);});
   stage.after(fullscreenDialog);fullscreenDialog.append(stage);
   stage.classList.add("is-fullscreen");document.body.classList.add("gis-map-expanded");
-  fullscreenDialog.showModal();$("gisMapInfo").open=true;syncMapInfo();
+  fullscreenDialog.showModal();if($("gisMapInfo"))$("gisMapInfo").open=true;syncMapInfo();
  }else{
   fullscreenDialog.close();fullscreenAnchor.replaceWith(stage);fullscreenDialog.remove();
   fullscreenDialog=null;fullscreenAnchor=null;stage.classList.remove("is-fullscreen");document.body.classList.remove("gis-map-expanded");
@@ -225,10 +225,10 @@ function openFull(on){
 async function copyView(){
  const c=map.getCenter();
  if(c.lat<52.35||c.lat>52.95||c.lng< -6.65||c.lng> -5.95){feedback("Reset to a North Wexford location before sharing.");return;}
- const url=shareUrl({lat:c.lat,lng:c.lng,zoom:map.getZoom(),area:window.ParknacrossTerrain?.active()?.choice||"none",layer:$("terrainLayer").value,base:$("floodBase").value,references:referenceIds.filter(id=>$(id).checked),terrain:$("terrainVisible").checked,coverage:coverageOn,kind:$("gisIncidentFilter").value,point:$("gisIncludePoint").checked?selectedPoint:null},location.href);
+ const url=shareUrl({lat:c.lat,lng:c.lng,zoom:map.getZoom(),area:window.ParknacrossTerrain?.active()?.choice||"none",layer:$("terrainLayer").value,base:$("floodBase").value,references:referenceIds.filter(id=>$(id).checked),terrain:$("terrainVisible").checked,coverage:coverageOn,kind:$("gisIncidentFilter").value,point:$("gisIncludePoint")?.checked?selectedPoint:null},location.href);
  const fallback=$("gisShareFallback");fallback.hidden=true;
- try{await navigator.clipboard.writeText(url);feedback("Map link copied. Includes map centre and public layers."+($("gisIncludePoint").checked&&selectedPoint?" Selected point included.":" Selected point excluded.")+" No private surveys.");}
- catch{fallback.hidden=false;$("gisShareUrl").value=url;$("gisShareUrl").focus();$("gisShareUrl").select();feedback("Copy this map link. Includes map centre and public layers."+($("gisIncludePoint").checked&&selectedPoint?" Selected point included.":" Selected point excluded.")+" No private surveys.");}
+ try{await navigator.clipboard.writeText(url);feedback("Map link copied. Includes map centre and public layers."+($("gisIncludePoint")?.checked&&selectedPoint?" Selected point included.":" Selected point excluded.")+" No private surveys.");}
+ catch{fallback.hidden=false;$("gisShareUrl").value=url;$("gisShareUrl").focus();$("gisShareUrl").select();feedback("Copy this map link. Includes map centre and public layers."+($("gisIncludePoint")?.checked&&selectedPoint?" Selected point included.":" Selected point excluded.")+" No private surveys.");}
 }
 function photoTools(){
  const urls={A:null,B:null},serial={A:0,B:0};
@@ -261,7 +261,7 @@ function photoTools(){
 function attach(m){
  map=m;
  for(const b of document.querySelectorAll("[data-gis-place]")){b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>place(b.dataset.gisPlace));}
- map.on("moveend",()=>{for(const b of document.querySelectorAll("[data-gis-place]")){const p=places[b.dataset.gisPlace],c=map.getCenter();if(Math.abs(c.lat-p.lat)>.002||Math.abs(c.lng-p.lng)>.002)b.setAttribute("aria-pressed","false");}});
+ map.on("moveend",()=>{const c=map.getCenter();for(const b of document.querySelectorAll("[data-gis-place]")){const p=places[b.dataset.gisPlace];b.setAttribute("aria-pressed",String(Math.abs(c.lat-p.lat)<=.002&&Math.abs(c.lng-p.lng)<=.002&&Math.abs(map.getZoom()-p.zoom)<=1));}});
  $("gisMapReset").addEventListener("click",()=>{$("floodReset").click();feedback("");if($("terrainPublishedGrid").value==="none"){$("terrainPublishedGrid").value="20m";wantsTerrain=true;preserveNext=true;$("terrainPublishedGrid").dispatchEvent(new Event("change",{bubbles:true}));}for(const b of document.querySelectorAll("[data-gis-place]"))b.setAttribute("aria-pressed","false");});
  $("gisFullscreen").addEventListener("click",()=>openFull(!fullscreen));
  document.addEventListener("keydown",e=>{
@@ -287,8 +287,8 @@ function attach(m){
  $("gisIncidentsMap").addEventListener("click",()=>{selectReference("incidents");$("gisMapStage").scrollIntoView({block:"start"});});
  map.on("click",e=>{if($("terrainMode").value!=="inspect")return;window.ParknacrossEnvironment?.inspect(e.latlng);setPoint(e.latlng);});
  $("envUseCentre").addEventListener("click",()=>setPoint(map.getCenter()));
- $("gisInspectCentre").addEventListener("click",()=>$("envUseCentre").click());
- const infoObserver=new MutationObserver(syncMapInfo);for(const id of ["terrainLegend","terrainRamp","terrainScale","terrainReadout","gisReferenceStatus"])infoObserver.observe($(id),{childList:true,subtree:true,characterData:true,attributes:true});
+ $("gisInspectCentre")?.addEventListener("click",()=>$("envUseCentre").click());
+ const infoObserver=new MutationObserver(syncMapInfo);for(const id of ["terrainLegend","terrainRamp","terrainScale","terrainReadout","gisReferenceStatus"])if($(id))infoObserver.observe($(id),{childList:true,subtree:true,characterData:true,attributes:true});
  window.addEventListener("parknacross:gis-terrain-ready",e=>{if(e.detail?.choice==="none")wantsTerrain=false;applying=true;change("terrainVisible",wantsTerrain);applying=false;if(selectedPoint)setPoint(selectedPoint);syncPreset();});
  if(initial){
   applying=true;

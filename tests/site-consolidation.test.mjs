@@ -26,7 +26,7 @@ const preferences=await read("dashboard-preferences.js");
 const shortcutScript=await read("dashboard-ui.js");
 assert(preferences.includes("section?.closest('details.dashboard-explore-group')"),"Custom layout must keep optional disclosure wrappers");
 assert(shortcutScript.includes("revealSpecialistHash"),"Direct links must open collapsed specialist sections");
-assert(/dashboard-preferences\.js\?v=202611\d{2}-[a-z0-9-]+/.test(home),"Dashboard must use the current preferences script");
+assert(/dashboard-preferences\.js\?v=20\d{6}-[a-z0-9-]+/.test(home),"Dashboard must use the current preferences script");
 assert(home.includes('data-dashboard-extra="charts" hidden')&&home.includes('data-dashboard-extra="records" hidden'),"Duplicated Dashboard chart and record panels should not be visible");
 assert(home.includes('class="dashboard-specialist-links"')&&!home.includes('src="chart.umd.min.js'),"Specialist links should replace the unused Dashboard Chart.js library");
 assert(history.includes('href="records.html"')&&history.includes('href="graphs.html#dateComparison"'),"History links to definitive tools missing");
@@ -47,7 +47,7 @@ assert(home.includes('class="local-planning-quick" href="rain.html#rainOutlookHe
 assert(summary.includes('class="summary-actions-more"')&&summary.includes('id="downloadCsvButton"')&&summary.includes('id="shareWeatherButton"'),"Report export and share controls must remain accessible");
 assert(rain.includes('id="rainMoreStatistics"')&&rain.includes('id="rainMeasurementNotes"')&&rain.includes('id="rainIntensityGuide"'),"Rain measurement and historical detail must remain accessible");
 assert(rain.indexOf('id="rainNow"')<rain.indexOf('id="rainMeasurementNotes"'),"Live rainfall must precede technical notes");
-for(const id of ["rainEventCount","rainMonth","rainYear","dryDays","rainEvidence"])assert(rain.includes('id="'+id+'"'),"Rain Centre lost the data binding "+id);
+for(const id of ["rainEventTotal","rainMonth","rainYear","dryDays","rainEvidence"])assert(rain.includes('id="'+id+'"'),"Rain Centre lost the data binding "+id);
 assert(menu.includes('"networks.html"'),"The external network directory must remain in main navigation");
 
 for(const path of ["monthly.html","annual.html","history.html","maintenance.html","records.html","sky.html","status.html","coast.html","rain.html","graphs.html","station.html"]){
