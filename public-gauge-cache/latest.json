@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "checked_at": "2026-12-31T00:30:15.732652+00:00",
+  "checked_at": "2026-12-31T07:59:44.198383+00:00",
   "source": "OPW WaterLevel.ie scheduled server collection",
   "datum": "Each station's local staff gauge zero; provisional, not validated",
   "stations": {
@@ -10,7 +10,7 @@
       "sensor_id": "0001",
       "status": "observed",
       "retrieval_source": "station CSV",
-      "last_success_at": "2026-12-31T00:30:15.732652+00:00",
+      "last_success_at": "2026-12-31T07:59:44.198383+00:00",
       "readings": [
         {
           "observed_at": "2026-12-29T00:00:00+00:00",
@@ -783,6 +783,130 @@
         {
           "observed_at": "2026-12-31T00:00:00+00:00",
           "water_level_m": 0.538
+        },
+        {
+          "observed_at": "2026-12-31T00:15:00+00:00",
+          "water_level_m": 0.537
+        },
+        {
+          "observed_at": "2026-12-31T00:30:00+00:00",
+          "water_level_m": 0.537
+        },
+        {
+          "observed_at": "2026-12-31T00:45:00+00:00",
+          "water_level_m": 0.536
+        },
+        {
+          "observed_at": "2026-12-31T01:00:00+00:00",
+          "water_level_m": 0.537
+        },
+        {
+          "observed_at": "2026-12-31T01:15:00+00:00",
+          "water_level_m": 0.536
+        },
+        {
+          "observed_at": "2026-12-31T01:30:00+00:00",
+          "water_level_m": 0.537
+        },
+        {
+          "observed_at": "2026-12-31T01:45:00+00:00",
+          "water_level_m": 0.535
+        },
+        {
+          "observed_at": "2026-12-31T02:00:00+00:00",
+          "water_level_m": 0.535
+        },
+        {
+          "observed_at": "2026-12-31T02:15:00+00:00",
+          "water_level_m": 0.535
+        },
+        {
+          "observed_at": "2026-12-31T02:30:00+00:00",
+          "water_level_m": 0.534
+        },
+        {
+          "observed_at": "2026-12-31T02:45:00+00:00",
+          "water_level_m": 0.533
+        },
+        {
+          "observed_at": "2026-12-31T03:00:00+00:00",
+          "water_level_m": 0.534
+        },
+        {
+          "observed_at": "2026-12-31T03:15:00+00:00",
+          "water_level_m": 0.532
+        },
+        {
+          "observed_at": "2026-12-31T03:30:00+00:00",
+          "water_level_m": 0.532
+        },
+        {
+          "observed_at": "2026-12-31T03:45:00+00:00",
+          "water_level_m": 0.532
+        },
+        {
+          "observed_at": "2026-12-31T04:00:00+00:00",
+          "water_level_m": 0.531
+        },
+        {
+          "observed_at": "2026-12-31T04:15:00+00:00",
+          "water_level_m": 0.531
+        },
+        {
+          "observed_at": "2026-12-31T04:30:00+00:00",
+          "water_level_m": 0.53
+        },
+        {
+          "observed_at": "2026-12-31T04:45:00+00:00",
+          "water_level_m": 0.531
+        },
+        {
+          "observed_at": "2026-12-31T05:00:00+00:00",
+          "water_level_m": 0.53
+        },
+        {
+          "observed_at": "2026-12-31T05:15:00+00:00",
+          "water_level_m": 0.531
+        },
+        {
+          "observed_at": "2026-12-31T05:30:00+00:00",
+          "water_level_m": 0.53
+        },
+        {
+          "observed_at": "2026-12-31T05:45:00+00:00",
+          "water_level_m": 0.53
+        },
+        {
+          "observed_at": "2026-12-31T06:00:00+00:00",
+          "water_level_m": 0.53
+        },
+        {
+          "observed_at": "2026-12-31T06:15:00+00:00",
+          "water_level_m": 0.53
+        },
+        {
+          "observed_at": "2026-12-31T06:30:00+00:00",
+          "water_level_m": 0.531
+        },
+        {
+          "observed_at": "2026-12-31T06:45:00+00:00",
+          "water_level_m": 0.532
+        },
+        {
+          "observed_at": "2026-12-31T07:00:00+00:00",
+          "water_level_m": 0.533
+        },
+        {
+          "observed_at": "2026-12-31T07:15:00+00:00",
+          "water_level_m": 0.533
+        },
+        {
+          "observed_at": "2026-12-31T07:30:00+00:00",
+          "water_level_m": 0.534
+        },
+        {
+          "observed_at": "2026-12-31T07:45:00+00:00",
+          "water_level_m": 0.539
         }
       ]
     },
@@ -792,7 +916,7 @@
       "sensor_id": "0001",
       "status": "observed",
       "retrieval_source": "station CSV",
-      "last_success_at": "2026-12-31T00:30:15.732652+00:00",
+      "last_success_at": "2026-12-31T07:59:44.198383+00:00",
       "readings": [
         {
           "observed_at": "2026-12-29T00:00:00+00:00",
@@ -1561,6 +1685,126 @@
         {
           "observed_at": "2026-12-31T00:00:00+00:00",
           "water_level_m": 1.664
+        },
+        {
+          "observed_at": "2026-12-31T00:15:00+00:00",
+          "water_level_m": 1.599
+        },
+        {
+          "observed_at": "2026-12-31T00:30:00+00:00",
+          "water_level_m": 1.592
+        },
+        {
+          "observed_at": "2026-12-31T00:45:00+00:00",
+          "water_level_m": 1.62
+        },
+        {
+          "observed_at": "2026-12-31T01:00:00+00:00",
+          "water_level_m": 1.629
+        },
+        {
+          "observed_at": "2026-12-31T01:15:00+00:00",
+          "water_level_m": 1.616
+        },
+        {
+          "observed_at": "2026-12-31T01:30:00+00:00",
+          "water_level_m": 1.564
+        },
+        {
+          "observed_at": "2026-12-31T01:45:00+00:00",
+          "water_level_m": 1.576
+        },
+        {
+          "observed_at": "2026-12-31T02:00:00+00:00",
+          "water_level_m": 1.603
+        },
+        {
+          "observed_at": "2026-12-31T02:15:00+00:00",
+          "water_level_m": 1.53
+        },
+        {
+          "observed_at": "2026-12-31T02:30:00+00:00",
+          "water_level_m": 1.435
+        },
+        {
+          "observed_at": "2026-12-31T02:45:00+00:00",
+          "water_level_m": 1.39
+        },
+        {
+          "observed_at": "2026-12-31T03:00:00+00:00",
+          "water_level_m": 1.427
+        },
+        {
+          "observed_at": "2026-12-31T03:15:00+00:00",
+          "water_level_m": 1.399
+        },
+        {
+          "observed_at": "2026-12-31T03:30:00+00:00",
+          "water_level_m": 1.421
+        },
+        {
+          "observed_at": "2026-12-31T03:45:00+00:00",
+          "water_level_m": 1.404
+        },
+        {
+          "observed_at": "2026-12-31T04:00:00+00:00",
+          "water_level_m": 1.443
+        },
+        {
+          "observed_at": "2026-12-31T04:15:00+00:00",
+          "water_level_m": 1.451
+        },
+        {
+          "observed_at": "2026-12-31T04:30:00+00:00",
+          "water_level_m": 1.419
+        },
+        {
+          "observed_at": "2026-12-31T04:45:00+00:00",
+          "water_level_m": 1.407
+        },
+        {
+          "observed_at": "2026-12-31T05:00:00+00:00",
+          "water_level_m": 1.504
+        },
+        {
+          "observed_at": "2026-12-31T05:15:00+00:00",
+          "water_level_m": 1.462
+        },
+        {
+          "observed_at": "2026-12-31T05:30:00+00:00",
+          "water_level_m": 1.494
+        },
+        {
+          "observed_at": "2026-12-31T05:45:00+00:00",
+          "water_level_m": 1.528
+        },
+        {
+          "observed_at": "2026-12-31T06:00:00+00:00",
+          "water_level_m": 1.571
+        },
+        {
+          "observed_at": "2026-12-31T06:15:00+00:00",
+          "water_level_m": 1.552
+        },
+        {
+          "observed_at": "2026-12-31T06:30:00+00:00",
+          "water_level_m": 1.542
+        },
+        {
+          "observed_at": "2026-12-31T06:45:00+00:00",
+          "water_level_m": 1.544
+        },
+        {
+          "observed_at": "2026-12-31T07:00:00+00:00",
+          "water_level_m": 1.617
+        },
+        {
+          "observed_at": "2026-12-31T07:15:00+00:00",
+          "water_level_m": 1.618
+        },
+        {
+          "observed_at": "2026-12-31T07:30:00+00:00",
+          "water_level_m": 1.695
         }
       ]
     }
