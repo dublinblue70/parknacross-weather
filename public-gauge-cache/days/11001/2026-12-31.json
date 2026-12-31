@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "station_id": 11001,
+  "sensor_id": "0001",
+  "date_utc": "2026-12-31",
+  "datum": "local staff gauge zero",
+  "readings": [
+    {
+      "observed_at": "2026-12-31T00:00:00+00:00",
+      "water_level_m": 0.538
+    }
+  ]
+}
