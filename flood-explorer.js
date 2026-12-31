@@ -16,10 +16,10 @@ const places={
 // Ardamine: https://mapcarta.com/18279552; Poulshone: https://ireland.worldplaces.me/places-in-gorey/17527497-poulshone-beach.html
 // Cahore: https://www.sportireland.ie/outdoors/walking/trails/cahore-point-coastal-walk
 const grids=[
- {key:"20m",name:"Regional · 20 m",file:"manifest.json",color:"#79c9e8"},
- {key:"5m",name:"Parknacross · 5 m",file:"manifest-5m.json",color:"#7ed0af"},
- {key:"5m-north",name:"Courtown north · 5 m",file:"manifest-courtown-north.json",color:"#7ed0af"},
- {key:"5m-south",name:"Poulshone south · 5 m",file:"manifest-poulshone-south.json",color:"#7ed0af"}
+ {key:"20m",name:"Regional · 20 m",file:"manifest.json",color:"#ffd34f"},
+ {key:"5m",name:"Parknacross · 5 m",file:"manifest-5m.json",color:"#35e3ff"},
+ {key:"5m-north",name:"Courtown north · 5 m",file:"manifest-courtown-north.json",color:"#35e3ff"},
+ {key:"5m-south",name:"Poulshone south · 5 m",file:"manifest-poulshone-south.json",color:"#35e3ff"}
 ];
 const layers=["elevation","slope","depression","accumulation","drainage","concurrence","catchment"];
 const referenceIds=["floodRivers","floodCatchments","floodSubcatchments","floodLidar","floodHistory","envSoil","envPermeability","envLand"];
@@ -44,7 +44,7 @@ const events=[
 const colors={flood:"#45a8e7",erosion:"#e4a857",drainage:"#aa9bd9"};
 const typeLabel={flood:"Flooding",erosion:"Coastal erosion",drainage:"Drainage / blockage"};
 let preserveNext=false;
-let map,historyGroup,coverageGroup,coverageData,coverageLoading,coverageOn=false,initial,initialPending=false,applying=false,wantsTerrain=true,selectedPoint=null,fullscreen=false;
+let map,historyGroup,coverageGroup,coverageData,coverageLoading,coverageOn=false,coverageRequest=0,initial,initialPending=false,applying=false,wantsTerrain=true,selectedPoint=null,fullscreen=false;
 const validKey=(v,a)=>a.includes(v);
 function parseShare(search){
  const p=new URLSearchParams(search);
@@ -105,7 +105,7 @@ function syncPreset(){
  if(applying)return;
  const checked=referenceIds.filter(id=>$(id)?.checked);
  let v="custom";
- if(!checked.length)v=coverageOn?"coverage":wantsTerrain?"terrain":"street";
+ if(!checked.length)v=coverageOn?(wantsTerrain?"custom":"coverage"):wantsTerrain?"terrain":"street";
  else if(checked.length===1&&!coverageOn&&!wantsTerrain)v=Object.keys(presets).find(k=>presets[k]===checked[0])||"custom";
  $("gisReference").value=v;layerExplanation();referenceStatus();
 }
@@ -117,7 +117,7 @@ function selectReference(value){
  wantsTerrain=value==="terrain";
  for(const id of referenceIds)change(id,presets[value]===id);
  change("terrainVisible",wantsTerrain);
- setCoverage(value==="coverage");
+ setCoverage(value==="coverage",{fit:value==="coverage"});
  applying=false;syncPreset();
  if(value==="incidents")$("gisIncidentDetails").open=true;
 }
@@ -173,25 +173,36 @@ function renderCoverage(){
    const b=g.m.bbox_wgs84,bounds=L.latLngBounds([b[1],b[0]],[b[3],b[2]]);
    small.textContent=(100*g.m.grid_coverage_fraction).toFixed(1)+"% valid cells · 2011 survey · footprint includes missing areas";
    const tip=document.createElement("span");tip.textContent=g.name+" · "+small.textContent;
-   const opts={color:g.color,weight:2,dashArray:"6 4",fillOpacity:.025,interactive:true};
    const footprint=g.m.footprint_wgs84;
-   (Array.isArray(footprint)&&footprint.length===5&&footprint.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))?L.polygon(footprint.map(([lon,lat])=>[lat,lon]),opts):L.rectangle(bounds,opts)).bindPopup(tip).addTo(coverageGroup);
+   const corners=Array.isArray(footprint)&&footprint.length===5&&footprint.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))?footprint.map(([lon,lat])=>[lat,lon]):null;
+   const outline=opts=>corners?L.polygon(corners,opts):L.rectangle(bounds,opts);
+   // Keep the true grid extent visible above numerical rasters and terrain annotations.
+   // A dark casing makes the bright stroke readable over both pale and dark basemaps.
+   const opts={pane:"gridFootprints",fill:false,opacity:1,lineCap:"round",lineJoin:"round"};
+   outline({...opts,color:"#10222d",weight:7,interactive:false,className:"gis-grid-outline-halo"}).addTo(coverageGroup);
+   outline({...opts,color:g.color,weight:3.5,interactive:true,className:"gis-grid-outline gis-grid-"+g.key}).bindPopup(tip).addTo(coverageGroup);
+   const swatch=document.createElement("span");swatch.className="gis-grid-swatch";swatch.style.backgroundColor=g.color;swatch.setAttribute("aria-hidden","true");name.prepend(swatch);
    const button=document.createElement("button");button.type="button";button.className="button";button.textContent="Zoom";button.addEventListener("click",()=>{map.fitBounds(bounds,{maxZoom:16});$("gisMapStage").scrollIntoView({block:"start"});});a.append(button);
   }else small.textContent="Ready reviewed metadata unavailable; footprint not shown.";
   list.append(a);
  }
 }
-async function setCoverage(on){
- coverageOn=on;const button=$("gisCoverageToggle");
+async function setCoverage(on,{fit=false,scroll=false}={}){
+ const request=++coverageRequest;coverageOn=on;const button=$("gisCoverageToggle"),status=$("gisCoverageMapStatus");
  button.setAttribute("aria-pressed",String(on));button.textContent=on?"Hide grid footprints":"Show grid footprints on map";
- if(!on){if(coverageGroup)map.removeLayer(coverageGroup);syncPreset();return;}
- $("gisCoverageDetails").open=true;
+ if(!on){if(coverageGroup)map.removeLayer(coverageGroup);status.hidden=true;status.textContent="";syncPreset();return;}
+ $("gisCoverageDetails").open=true;status.hidden=false;status.textContent="Loading grid footprints…";
  if(!coverageData||coverageData.some(g=>!g.m)){
   if(!coverageLoading){set("gisCoverageList","Checking reviewed grid footprints…");coverageLoading=loadCoverage().finally(()=>{coverageLoading=null;});}
   await coverageLoading;
  }
- if(!coverageOn)return;
- coverageGroup=coverageGroup||L.layerGroup();renderCoverage();coverageGroup.addTo(map);syncPreset();
+ if(!coverageOn||request!==coverageRequest)return;
+ coverageGroup=coverageGroup||L.featureGroup();renderCoverage();coverageGroup.addTo(map);
+ const count=coverageData.filter(g=>g.m).length;
+ status.textContent=count?count+" of "+grids.length+" grid footprints shown · gold: 20 m · cyan: 5 m.": "Grid footprints unavailable. Hide and show again to retry.";
+ if(count&&fit){map.fitBounds(coverageGroup.getBounds(),{paddingTopLeft:[20,20],paddingBottomRight:[20,48],maxZoom:16,animate:false});}
+ if(count&&scroll)$("floodMap").scrollIntoView({block:"start"});
+ syncPreset();
 }
 function setPoint(ll){
  selectedPoint={lat:ll.lat,lng:ll.lng};
@@ -270,6 +281,7 @@ function photoTools(){
 }
 function attach(m){
  map=m;
+ const footprintPane=map.getPane("gridFootprints")||map.createPane("gridFootprints");footprintPane.style.zIndex="470";
  for(const b of document.querySelectorAll("[data-gis-place]")){b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>place(b.dataset.gisPlace));}
  map.on("moveend",()=>{const c=map.getCenter();for(const b of document.querySelectorAll("[data-gis-place]")){const p=places[b.dataset.gisPlace];b.setAttribute("aria-pressed",String(Math.abs(c.lat-p.lat)<=.002&&Math.abs(c.lng-p.lng)<=.002&&Math.abs(map.getZoom()-p.zoom)<=1));}});
  $("gisMapReset").addEventListener("click",()=>{$("floodReset").click();feedback("");if($("terrainPublishedGrid").value==="none"){$("terrainPublishedGrid").value="20m";wantsTerrain=true;preserveNext=true;$("terrainPublishedGrid").dispatchEvent(new Event("change",{bubbles:true}));}for(const b of document.querySelectorAll("[data-gis-place]"))b.setAttribute("aria-pressed","false");});
@@ -292,7 +304,7 @@ function attach(m){
  $("terrainVisible").addEventListener("change",()=>{if(!applying){wantsTerrain=$("terrainVisible").checked;syncPreset();}});
  $("terrainPublishedGrid").addEventListener("change",()=>{if($("terrainPublishedGrid").value!=="none"&&$("gisReference").value==="street"){wantsTerrain=true;}else if($("terrainPublishedGrid").value==="none")wantsTerrain=false;});
  $("terrainLayer").addEventListener("change",()=>{if(!applying){wantsTerrain=true;change("terrainVisible",true);syncPreset();}});
- $("gisCoverageToggle").addEventListener("click",()=>setCoverage(!coverageOn));
+ $("gisCoverageToggle").addEventListener("click",()=>setCoverage(!coverageOn,{fit:true,scroll:true}));
  $("gisIncidentFilter").addEventListener("change",renderIncidents);
  $("gisIncidentsMap").addEventListener("click",()=>{selectReference("incidents");$("gisMapStage").scrollIntoView({block:"start"});});
  map.on("click",e=>{if(!$("terrainMode").disabled&&$("terrainMode").value!=="inspect")return;window.ParknacrossEnvironment?.inspect(e.latlng);setPoint(e.latlng);});

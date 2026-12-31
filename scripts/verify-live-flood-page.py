@@ -34,6 +34,27 @@ async def inspect_raster(page, key):
       return {painted,visible,screenSpan,colors:colors.size,hash,opacity,paneZ:z,passed:painted>0&&visible>0&&painted===Number(e.dataset.terrainPixels)&&opacity>=.8&&z>400&&getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).display!=='none'};
     }""",key)
 
+async def inspect_footprints(page):
+    """Check actual projected SVG strokes, not just the coverage catalogue or toggle text."""
+    await page.wait_for_function("""() => document.querySelectorAll('#floodMap .gis-grid-outline').length===4 &&
+        document.querySelector('#gisCoverageMapStatus').textContent.includes('4 of 4 grid footprints shown')""",timeout=30000)
+    return await page.evaluate("""() => {
+      const map=document.querySelector('#floodMap').getBoundingClientRect();
+      const pane=document.querySelector('#floodMap .leaflet-gridFootprints-pane');
+      const terrain=document.querySelector('#floodMap .leaflet-numericalTerrain-pane');
+      const paneZ=Number(getComputedStyle(pane).zIndex),terrainZ=Number(getComputedStyle(terrain).zIndex);
+      const outlines=Array.from(pane.querySelectorAll('.gis-grid-outline'),e=>{
+        const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+        const inside=r.left>=map.left-1&&r.top>=map.top-1&&r.right<=map.right+1&&r.bottom<=map.bottom+1;
+        return {key:e.getAttribute('class').match(/gis-grid-(20m|5m-north|5m-south|5m)\\b/)?.[1],inside,length:e.getTotalLength(),stroke:s.stroke,width:parseFloat(s.strokeWidth),visible:s.visibility==='visible'&&s.display!=='none'&&Number(s.strokeOpacity)===1&&s.fill==='none'};
+      });
+      const halo=pane.querySelectorAll('.gis-grid-outline-halo').length;
+      return {outlines,halo,paneZ,terrainZ,passed:paneZ>terrainZ&&halo===4&&
+        outlines.length===4&&new Set(outlines.map(e=>e.key)).size===4&&new Set(outlines.map(e=>e.stroke)).size===2&&
+        outlines.every(e=>e.inside&&e.length>0&&e.width>=3&&e.visible)&&
+        !/unavailable/i.test(document.querySelector('#gisCoverageList').textContent)};
+    }""")
+
 async def covered_outlet(page):
     """Pick a visible, opaque elevation cell, not a guessed sea or NoData location."""
     await page.wait_for_function("""() => {let e=document.querySelector('#floodMap img[data-terrain-layer="elevation"][data-terrain-ready="true"]');return e?.complete&&e.naturalWidth>0;}""",timeout=45000)
@@ -114,7 +135,22 @@ async def main():
                     record["explorer_controls"]["inspection"] = await page.locator("#envCompare").is_enabled() and "52." in await page.locator("#envPointLocation").inner_text()
                     await page.locator("#gisReference").select_option("coverage")
                     await page.wait_for_function("() => document.querySelectorAll('#gisCoverageList article').length === 4",timeout=20000)
-                    record["explorer_controls"]["coverage"] = await page.locator("#gisCoverageList article").count() == 4 and "unavailable" not in (await page.locator("#gisCoverageList").inner_text()).lower()
+                    reference_coverage = await inspect_footprints(page)
+                    await page.locator("#gisCoverageToggle").click()
+                    await page.wait_for_function("() => !document.querySelector('#floodMap .gis-grid-outline') && document.querySelector('#gisCoverageMapStatus').hidden")
+                    await page.locator("#gisReference").select_option("terrain")
+                    await page.locator("#terrainPublishedGrid").select_option("20m")
+                    await page.locator("#terrainLayer").select_option("elevation")
+                    await inspect_raster(page,"elevation")
+                    # Reproduce the reported issue: activate footprint outlines while the numerical raster is visible.
+                    await page.locator("#gisCoverageToggle").click()
+                    combined_coverage = await inspect_footprints(page)
+                    raster = await inspect_raster(page,"elevation")
+                    await page.locator("#floodMap").screenshot(path=str(OUT/(name+"-grid-footprints.png")),timeout=15000)
+                    record["grid_footprints"] = {"reference_only":reference_coverage,"with_terrain":combined_coverage,"terrain_visible":raster["passed"]}
+                    await page.locator("#gisCoverageToggle").click()
+                    await page.wait_for_function("() => !document.querySelector('#floodMap .gis-grid-outline') && document.querySelector('#gisCoverageMapStatus').hidden")
+                    record["explorer_controls"]["coverage"] = reference_coverage["passed"] and combined_coverage["passed"] and raster["passed"] and await page.locator("#gisCoverageToggle").get_attribute("aria-pressed") == "false"
                     await page.locator("#gisReference").select_option("incidents")
                     await page.locator("#gisIncidentFilter").select_option("erosion")
                     record["explorer_controls"]["incident_filter"] = await page.locator("#gisIncidentList article").count() >= 1 and "Coastal erosion" in await page.locator("#gisIncidentList").inner_text()
