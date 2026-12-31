@@ -21,6 +21,8 @@
 .flood-grid strong{display:block;font-size:1.55rem;margin:6px 0;overflow-wrap:anywhere}
 .flood-grid small{display:block;color:var(--muted,#a8b8c7);line-height:1.4}
 #floodMap{height:clamp(300px,50vh,520px);border-radius:12px;background:#172b37;isolation:isolate}
+/* Leaflet uses zero-width panes and explicitly sized SVG/canvas renderers. The global responsive SVG cap clips custom map panes to zero width. */
+#floodMap .leaflet-pane>svg,#floodMap .leaflet-pane>canvas{max-width:none;max-height:none}
 .flood-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
 .flood-links a{display:block;padding:12px;border:1px solid var(--line,#263b49);border-radius:10px}
 .flood-links a small{display:block;color:var(--muted,#a8b8c7);margin-top:5px}
@@ -343,7 +345,7 @@ html:has(body.gis-map-expanded),body.gis-map-expanded{overflow:hidden}
 <script src="flood-gis-quality.js?v=20261230-review3"></script>
 <script src="flood-environment.js?v=20261230-review3"></script>
 <script src="flood-rain-research.js?v=20261230-review3"></script>
-<script src="flood-explorer.js?v=20261231-grid-footprints"></script>
+<script src="flood-explorer.js?v=20261231-grid-footprints2"></script>
 <script src="flood-context.js?v=20261230-review3"></script>
 <script>
 (() => {

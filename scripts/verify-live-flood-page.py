@@ -49,7 +49,10 @@ async def inspect_footprints(page):
         return {key:e.getAttribute('class').match(/gis-grid-(20m|5m-north|5m-south|5m)\\b/)?.[1],inside,length:e.getTotalLength(),stroke:s.stroke,width:parseFloat(s.strokeWidth),visible:s.visibility==='visible'&&s.display!=='none'&&Number(s.strokeOpacity)===1&&s.fill==='none'};
       });
       const halo=pane.querySelectorAll('.gis-grid-outline-halo').length;
-      return {outlines,halo,paneZ,terrainZ,passed:paneZ>terrainZ&&halo===4&&
+      const svg=pane.querySelector('svg'),sr=svg.getBoundingClientRect();
+      // A correctly styled child path can still be completely clipped by a zero-width SVG.
+      const rendererVisible=sr.width>=map.width&&sr.height>=map.height&&outlines.every(e=>e.inside);
+      return {outlines,halo,paneZ,terrainZ,rendererWidth:sr.width,rendererHeight:sr.height,rendererVisible,passed:rendererVisible&&paneZ>terrainZ&&halo===4&&
         outlines.length===4&&new Set(outlines.map(e=>e.key)).size===4&&new Set(outlines.map(e=>e.stroke)).size===2&&
         outlines.every(e=>e.inside&&e.length>0&&e.width>=3&&e.visible)&&
         !/unavailable/i.test(document.querySelector('#gisCoverageList').textContent)};
