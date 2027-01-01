@@ -360,6 +360,30 @@
     {
       "observed_at": "2026-12-31T22:15:00+00:00",
       "water_level_m": 1.427
+    },
+    {
+      "observed_at": "2026-12-31T22:30:00+00:00",
+      "water_level_m": 1.432
+    },
+    {
+      "observed_at": "2026-12-31T22:45:00+00:00",
+      "water_level_m": 1.45
+    },
+    {
+      "observed_at": "2026-12-31T23:00:00+00:00",
+      "water_level_m": 1.436
+    },
+    {
+      "observed_at": "2026-12-31T23:15:00+00:00",
+      "water_level_m": 1.42
+    },
+    {
+      "observed_at": "2026-12-31T23:30:00+00:00",
+      "water_level_m": 1.42
+    },
+    {
+      "observed_at": "2026-12-31T23:45:00+00:00",
+      "water_level_m": 1.43
     }
   ]
 }
