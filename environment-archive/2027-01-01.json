@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "sampled_at": "2027-01-01T15:50:40.224434+00:00",
+  "station_day": "2026-12-31",
+  "daily_rain_mm": 3.7,
+  "daily_sample_count": 288,
+  "daily_coverage_note": "Sample count verifies observations exist, not continuous civil-day coverage.",
+  "daily_status": "observed",
+  "daily_source": "https://parknacross-weather.dave-s-carter.workers.dev",
+  "antecedent_7_completed_days_mm": 13.5,
+  "antecedent_days_with_data": 7,
+  "rain_events_status": "available",
+  "rain_events": [
+    {
+      "start_at": "2027-01-01T02:15:05+00:00",
+      "end_at": "2027-01-01T09:25:05+00:00",
+      "total_mm": 17.1,
+      "peak_rate_mm_h": 7.2,
+      "duration_minutes": 435.0,
+      "active": false
+    }
+  ],
+  "event_filter": "total >= 10 mm or peak rate >= 10 mm/h; research only; overlapping 2-day windows; not exhaustive",
+  "cahore": {
+    "status": "observed",
+    "observed_at": "2027-01-01T15:30:00+00:00",
+    "water_level_m": 1.419,
+    "datum": "local staff gauge zero",
+    "source": "OPW Cahore Pier 11061"
+  },
+  "boleany": {
+    "status": "observed",
+    "observed_at": "2027-01-01T15:30:00+00:00",
+    "water_level_m": 1.083,
+    "datum": "local staff gauge zero",
+    "source": "OPW Boleany 11001"
+  },
+  "warnings": {
+    "status": "feed_observed",
+    "checked_at": "2027-01-01T15:50:40.854000+00:00",
+    "items": [
+      {
+        "type": "Advisory",
+        "level": "yellow",
+        "onset": "2027-01-01T14:48:47.285358+00:00",
+        "expires": "2027-01-04T06:00:00+00:00",
+        "headline": "Weather Advisory for Ireland"
+      }
+    ],
+    "source": "https://www.met.ie/Open_Data/json/warning_EI30.json",
+    "scope": "Wexford-specific EI30 county feed"
+  },
+  "limitations": "Once-daily snapshot. Gauge values have different timestamps and datums; not event peaks. Rainfall totals are provisional and gaps may exist. No verified flooding inferred."
+}
