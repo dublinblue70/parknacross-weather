@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "station_id": 11001,
+  "sensor_id": "0001",
+  "date_utc": "2027-01-02",
+  "datum": "local staff gauge zero",
+  "readings": [
+    {
+      "observed_at": "2027-01-02T00:00:00+00:00",
+      "water_level_m": 0.813
+    },
+    {
+      "observed_at": "2027-01-02T00:15:00+00:00",
+      "water_level_m": 0.808
+    },
+    {
+      "observed_at": "2027-01-02T00:30:00+00:00",
+      "water_level_m": 0.803
+    },
+    {
+      "observed_at": "2027-01-02T00:45:00+00:00",
+      "water_level_m": 0.799
+    },
+    {
+      "observed_at": "2027-01-02T01:00:00+00:00",
+      "water_level_m": 0.794
+    },
+    {
+      "observed_at": "2027-01-02T01:15:00+00:00",
+      "water_level_m": 0.791
+    },
+    {
+      "observed_at": "2027-01-02T01:30:00+00:00",
+      "water_level_m": 0.787
+    }
+  ]
+}
